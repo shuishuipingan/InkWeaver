@@ -13,21 +13,23 @@ The package ships four plugin entries:
 - `./agent-v2`, mounted only by the bundled V2 `inkweaver-v2` preset;
 - `./client`, which registers an “织墨” evidence card in Plugin Configuration and adds the compact “小说工作台” side drawer through the shell overlay.
 
-## Install from GitHub Release tarball
+## Install
 
-Install the frozen GitHub Release tarball into a DeepSeek Harness profile (npm is intentionally out of scope for this release):
+Install the published npm package into a DeepSeek Harness profile:
 
 ```sh
-dsh plugin --profile web add '<path-to-inkweaver-dsh-tarball.tgz>'
+dsh plugin --profile web add '@shuishuipingan/inkweaver-dsh@1.3.0'
 dsh --profile web
 ```
 
-The development tree is not an npm installation target. The v1.2.0 tarball is
-`shuishuipingan-inkweaver-dsh-1.2.0.tgz`. The exact byte count and SHA-256 are
-published outside the self-contained archive in the root 1.2.0 acceptance
-receipt and on the GitHub Release; the Release asset is the authoritative
-download and byte check after publication. The profile qualification receipt
-is retained at `.runtime/.cache/dsh-ai-novel-qualification-128/latest-receipt.json`.
+`1.3.0` is the first version published to the public npm registry; it targets
+DSH `^0.3.0-rc.3`. For an offline or byte-frozen install, add a release tarball
+instead (`dsh plugin --profile web add '<path-to-inkweaver-dsh-tarball.tgz>'`).
+The npm and local `npm pack` bytes for 1.3.0 share the shasum
+`e0ea09f4b4c5658072259ccede89c65316c5526d`.
+
+The development tree is not an installation target: install the published
+package or a Release tarball, never this working directory.
 
 `@ethanyoq/dsh-ai-novel-writer` is the pre-migration package name. It is kept only as a historical identifier in migration documentation; do not install it for the InkWeaver line.
 
@@ -36,11 +38,11 @@ The desktop application at the repository root is separate and is not an activat
 ## DSH compatibility
 
 The current plugin line targets the official npm default channel
-`@deepseek-ai/dsh@0.1.5-rc.1` (the channel is still an official release
-candidate, not a stable semver release). The exact dependency pins, 0.1.5 API
-migrations, and qualification status are recorded in
-[the DSH compatibility receipt](docs/dsh-0.1.5-rc.1-compatibility.md). Do not
-replace the pins with an unverified GitHub `main` checkout or a floating
+`@deepseek-ai/dsh@^0.3.0-rc.3` (the channel is still an official release
+candidate, not a stable semver release). The exact dependency pins, the 0.3.0
+API migrations, and the qualification evidence are recorded in
+[the DSH 0.3.0-rc.3 compatibility receipt](docs/dsh-0.3.0-rc.3-compatibility.md).
+Do not replace the pins with an unverified GitHub `main` checkout or a floating
 `next` range.
 
 ## Configuration
@@ -153,14 +155,13 @@ This maintainer-only command packs the plugin, installs those bytes into an isol
 
 The precise runtime gates, evidence order, and failure triage live in [V2 development gates](docs/v2-development-gates.md). Logs, screenshots, and the machine-readable receipt live under `.runtime/.cache/dsh-ai-novel-qualification-128` with `.vibe-owner.json` ownership and expiry. This keyless snapshot does not replace native gpt-5.6-terra manual qualification.
 
-The 1.2.0 qualification receipt is produced from the release source tree
-against Harness commit
-`183f08e9c6dde7e36cd2318eaee70b0da08fb35e`. It verifies the packed tarball
-and records its digest in the root acceptance receipt, the
-isolated profile add/remove/reinstall cycle, the `inkweaver-v2` roster and
-Host/Client mount, three Chrome journeys, model-tool isolation, and schema-5
-persistence readback. The desktop v1.2.0 Release is published only after the
-same-byte platform gates pass; npm remains
-intentionally unpublished.
+The 1.3.0 release ships from this source tree against the DSH 0.3.0-rc.3 host.
+The focused evidence is the full repository test suite (41 files, 436 tests:
+typecheck, build, `verify-built`, then the keyless Loader chains listed in the
+[0.3.0-rc.3 receipt](docs/dsh-0.3.0-rc.3-compatibility.md)). `1.3.0` is published
+to the public npm registry; earlier 1.2.0 bytes remain available as the Release
+tarball. Full release qualification with its own clean source checkout, an
+isolated profile add/remove/reinstall cycle, and the three Chrome journeys still
+has to run before calling a build "released" beyond the npm publication itself.
 
 The package does not modify DeepSeek Harness upstream or its agent loop.

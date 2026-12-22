@@ -1,6 +1,6 @@
 # 更新日志
 
-本文件按用户可见行为记录变更。桌面版本不发布 npm；DSH 插件沿用已发布的 `1.2.0` 包。`1.2.0` 已从同一源码 commit 完成工程验收、三平台资产回读和正式 Release；`1.1.0` 的历史 Release 收据保留在 `docs/upgrade/`，不与 1.2.0 混用。
+本文件按用户可见行为记录变更。桌面版本不发布 npm；DSH 插件 `@shuishuipingan/inkweaver-dsh` 自 `1.3.0` 起发布到公共 npm（适配 DSH `^0.3.0-rc.3`），此前的 `1.2.0` 仅以 GitHub Release tarball 分发。`1.2.0` 已从同一源码 commit 完成工程验收、三平台资产回读和正式 Release；`1.1.0` 的历史 Release 收据保留在 `docs/upgrade/`，不与 1.3.0 混用。
 
 ## 1.5.1 — 2026-12-22
 
