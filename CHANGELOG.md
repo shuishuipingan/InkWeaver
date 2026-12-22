@@ -17,7 +17,8 @@
 
 ### 发布
 
-- 保持 Windows、macOS、Linux x64 同提交发布，包未签名。
+- 保持 Windows、macOS、Linux x64 同提交发布，包未签名。资产共 13 项：inkweaver-setup-1.5.1.exe 及其 blockmap、latest.yml、inkweaver-mac-arm64-1.5.1-installer.dmg、inkweaver-mac-x64-1.5.1-installer.dmg、inkweaver-linux-x64-1.5.1.AppImage、inkweaver-linux-x64-1.5.1.deb、inkweaver-linux-x64-1.5.1.rpm 及各自 SHA-256。
+- Linux 资产仅以 x64 构建，资格覆盖 Ubuntu 22.04、Debian 13 与 Fedora 44；包以 glibc 2.35 基线构建并检查最高 glibc 符号版本不高于 2.35，AppImage 需支持 --appimage-extract-and-run 提取运行模式。
 
 ## 1.5.1 — 2026-12-22 (English)
 
@@ -34,7 +35,8 @@
 
 ### Release
 
-- Windows, macOS and Linux x64 same-commit releases continue; packages are unsigned.
+- Windows, macOS and Linux x64 same-commit releases continue; packages are unsigned. Thirteen assets: inkweaver-setup-1.5.1.exe with its blockmap, latest.yml, inkweaver-mac-arm64-1.5.1-installer.dmg, inkweaver-mac-x64-1.5.1-installer.dmg, inkweaver-linux-x64-1.5.1.AppImage, inkweaver-linux-x64-1.5.1.deb, inkweaver-linux-x64-1.5.1.rpm, plus their SHA-256 files.
+- Linux assets are x64 only; qualification covers Ubuntu 22.04, Debian 13 and Fedora 44, built against the glibc 2.35 baseline with a check that the highest required glibc symbol version is not above 2.35, and the AppImage retains the --appimage-extract-and-run extraction mode.
 
 ## 1.5.0 — 2026-12-22
 
