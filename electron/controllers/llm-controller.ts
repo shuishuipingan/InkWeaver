@@ -11,6 +11,12 @@ import {
 import type { GlobalConfig, LLMFinishReason, LLMRequest, ModelDiscoveryRequest, ModelProfile, TokenUsage } from '../../src/shared/ipc-channels'
 import { isProjectSessionContext } from '../../src/shared/project-session-context'
 import { LLMFactory } from '../llm/llm-factory'
+import {
+  CLOUD_CONNECTION_TEST_TIMEOUT_MS,
+  LOCAL_CONNECTION_TEST_TIMEOUT_MS,
+  describeConnectionFailure,
+  isLocalEndpoint,
+} from '../llm/response-safety'
 import { resolveGenerationParameters } from '../llm/generation-parameter-policy'
 import { getCurrentProjectPath } from '../database'
 import { LLMHistoryRepository } from '../repositories/llm-repository'
@@ -490,22 +496,28 @@ export function registerLLMController() {
         const { generateEmbeddings } = await import('../embedding')
         await generateEmbeddings(['hello'], model.protocol, model)
       } else {
+        const testTimeoutMs = isLocalEndpoint(model.baseUrl)
+          ? LOCAL_CONNECTION_TEST_TIMEOUT_MS
+          : CLOUD_CONNECTION_TEST_TIMEOUT_MS
         const res = await provider.generate(
           model,
           messages,
-          resolveGenerationParameters(model, {
-            // 推理模型可能先消耗 reasoning tokens；预算过小会把可用连接误判为截断失败。
-            maxTokens: CONNECTION_TEST_MAX_TOKENS,
-            reasoningStage: 'general',
-            creativeStrategy,
-          }),
+          {
+            ...resolveGenerationParameters(model, {
+              // 推理模型可能先消耗 reasoning tokens；预算过小会把可用连接误判为截断失败。
+              maxTokens: CONNECTION_TEST_MAX_TOKENS,
+              reasoningStage: 'general',
+              creativeStrategy,
+            }),
+            signal: AbortSignal.timeout(testTimeoutMs),
+          },
         )
         result = { success: res.success, error: res.error }
       }
       
       return { success: result.success, error: result.error }
     } catch (error) {
-      return { success: false, error: String(error) }
+      return { success: false, error: describeConnectionFailure(error, model) }
     }
   })
 }

@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react'
-import { Wifi, BookOpen, CheckCircle2, FolderOpen } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import { Wifi, BookOpen, CheckCircle2, FolderOpen, PenLine } from 'lucide-react'
+import { ipc } from '../../services/ipc-client'
+import type { WritingStatsSnapshot } from '../../shared/writing-stats'
 import { useProjectStore } from '../../stores/project-store'
 import { useLLMStore } from '../../stores/llm-store'
 import { useLayoutStore } from '../../stores/layout-store'
@@ -51,6 +53,7 @@ export default function StatusBar() {
       <div className="flex items-center h-full">
         {/* AI 任务胶囊指示器（右下角） */}
         <AITaskCapsule />
+        <TodayWordsSegment />
 
         {defaultModel ? (
           <StatusBarSegment
@@ -200,6 +203,155 @@ function AITaskCapsule() {
   )
 }
 
+
+function TodayWordsSegment() {
+  const text = useLocaleStore(s => s.text)
+  const [snapshot, setSnapshot] = useState<WritingStatsSnapshot | null>(null)
+  const [open, setOpen] = useState(false)
+  const [goalInput, setGoalInput] = useState('')
+  const wrapperRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    let active = true
+    void ipc.invoke('writing-stats:get').then((data) => {
+      if (!active || !data) return
+      setSnapshot(data)
+      setGoalInput(data.dailyGoal ? String(data.dailyGoal) : '')
+    }).catch(() => {})
+    const off = ipc.on('writing-stats:updated', (data) => {
+      if (!active || !data) return
+      setSnapshot(data)
+    })
+    return () => {
+      active = false
+      off()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
+        setOpen(false)
+      }
+    }
+    window.addEventListener('mousedown', onPointerDown)
+    return () => window.removeEventListener('mousedown', onPointerDown)
+  }, [open])
+
+  const todayRow = snapshot?.recent.find(row => row.day === snapshot.today) ?? { day: '', author: 0, ai: 0 }
+  const todayTotal = todayRow.author + todayRow.ai
+  const dailyGoal = snapshot?.dailyGoal ?? null
+  const goalPct = dailyGoal && dailyGoal > 0 ? Math.min(100, Math.round((todayTotal / dailyGoal) * 100)) : null
+  const maxDay = Math.max(dailyGoal ?? 0, ...((snapshot?.recent ?? []).map(row => row.author + row.ai)), 100)
+
+  const handleSaveGoal = async () => {
+    const trimmed = goalInput.trim()
+    const nextGoal = trimmed ? Math.max(0, Math.trunc(Number(trimmed))) : null
+    const updated = await ipc.invoke('writing-stats:set-goal', nextGoal && Number.isFinite(nextGoal) && nextGoal > 0 ? nextGoal : null)
+    setSnapshot(updated)
+    setGoalInput(updated.dailyGoal ? String(updated.dailyGoal) : '')
+  }
+
+  return (
+    <div ref={wrapperRef} className="relative h-full">
+      <StatusBarSegment
+        title={text('今日字数与每日目标（点击展开近 14 天统计）', "Today's words and daily goal (click for 14-day stats)")}
+        onClick={() => setOpen(v => !v)}
+      >
+        <PenLine size={11} />
+        <span className="font-mono text-[0.7rem]">
+          {dailyGoal
+            ? text(`今日 ${todayTotal.toLocaleString()}/${dailyGoal.toLocaleString()}`, `Today ${todayTotal.toLocaleString()}/${dailyGoal.toLocaleString()}`)
+            : text(`今日 ${todayTotal.toLocaleString()} 字`, `Today ${todayTotal.toLocaleString()}`)}
+        </span>
+      </StatusBarSegment>
+
+      {open && snapshot && (
+        <div
+          className="absolute bottom-full right-0 mb-1.5 w-[290px] rounded-lg border p-3 shadow-lg space-y-3 z-50"
+          style={{
+            backgroundColor: 'var(--color-bg-elevated, var(--color-bg-panel))',
+            borderColor: 'var(--color-border)',
+            color: 'var(--color-text-primary)',
+          }}
+        >
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-xs font-medium">{text('今日写作统计（全部作品）', 'Today across all books')}</span>
+            <span className="font-mono text-xs">{todayTotal.toLocaleString()}</span>
+          </div>
+          <div className="flex items-center gap-3 text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+            <span>{text(`手写 ${todayRow.author.toLocaleString()}`, `Author ${todayRow.author.toLocaleString()}`)}</span>
+            <span>{text(`AI ${todayRow.ai.toLocaleString()}`, `AI ${todayRow.ai.toLocaleString()}`)}</span>
+            {goalPct !== null && <span className="ml-auto font-mono">{goalPct}%</span>}
+          </div>
+          {goalPct !== null && (
+            <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--color-hover)' }}>
+              <div
+                className="h-full rounded-full transition-all"
+                style={{ width: `${goalPct}%`, backgroundColor: 'var(--color-accent)' }}
+              />
+            </div>
+          )}
+
+          {/* 近 14 天趋势柱状图 */}
+          <div>
+            <p className="mb-1.5 text-[11px]" style={{ color: 'var(--color-text-muted)' }}>{text('最近 14 天（深色=手写，浅色=AI）', 'Last 14 days (solid=Author, soft=AI)')}</p>
+            <div className="flex h-[56px] items-end gap-1">
+              {snapshot.recent.map(row => {
+                const total = row.author + row.ai
+                const totalH = total > 0 ? Math.max(4, Math.round((total / maxDay) * 52)) : 2
+                const authorH = total > 0 ? Math.round((row.author / total) * totalH) : 0
+                const aiH = Math.max(0, totalH - authorH)
+                return (
+                  <div
+                    key={row.day}
+                    className="flex flex-1 flex-col justify-end rounded-sm overflow-hidden"
+                    title={`${row.day} · ${text('手写', 'Author')} ${row.author} / AI ${row.ai}`}
+                    style={{ height: `${totalH}px`, backgroundColor: total > 0 ? 'transparent' : 'var(--color-hover)' }}
+                  >
+                    {aiH > 0 && <div style={{ height: `${aiH}px`, backgroundColor: 'var(--color-accent)', opacity: 0.45 }} />}
+                    {authorH > 0 && <div style={{ height: `${authorH}px`, backgroundColor: 'var(--color-accent)' }} />}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 pt-1">
+            <input
+              type="number"
+              min={0}
+              max={200000}
+              step={100}
+              value={goalInput}
+              onChange={e => setGoalInput(e.target.value)}
+              placeholder={text('每日目标字数', 'Daily goal')}
+              aria-label={text('每日目标字数', 'Daily word goal')}
+              className="w-full rounded border px-2 py-1 text-xs outline-none"
+              style={{
+                backgroundColor: 'var(--color-bg-input, var(--color-hover))',
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-text-primary)',
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => void handleSaveGoal()}
+              className="shrink-0 rounded border px-2.5 py-1 text-xs font-medium cursor-pointer"
+              style={{
+                borderColor: 'var(--color-accent)',
+                color: 'var(--color-accent)',
+              }}
+            >
+              {text('保存', 'Save')}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 /** 状态栏分段（可点击） */
 function StatusBarSegment({

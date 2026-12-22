@@ -1,3 +1,4 @@
+import { withSettledBridge } from '../../../shared/blueprint-bridge-fields'
 import { BaseWorkflowCommand, CommandExecuteParams } from './base-command'
 import type { BlueprintRangeCommitReceipt } from '../../../../electron/repositories/blueprint-repository'
 import { resolvePromptTemplate } from '../../prompt-templates'
@@ -512,7 +513,18 @@ export class GenerateDirectoryCommand extends BaseWorkflowCommand<ChapterBluepri
       }
 
       this.assertNotCancelled(context)
-      const generatedBlueprints = [...batchResult.items]
+      const existingByChapter = new Map(existingBlueprints.map(bp => [bp.chapterNumber, bp]))
+      const generatedBlueprints = batchResult.items.map((item) => {
+        const previous = existingByChapter.get(item.chapterNumber)
+        if (!previous) return item
+        const merged = withSettledBridge(item, previous)
+        return {
+          ...merged,
+          userGuidance: item.userGuidance?.trim() ? item.userGuidance : (previous.userGuidance || ''),
+          notes: item.notes?.trim() ? item.notes : (previous.notes || ''),
+          notesUpdatedAt: item.notes?.trim() ? (item.notesUpdatedAt || '') : (previous.notesUpdatedAt || ''),
+        }
+      })
       const commitReceipt = await commitDirectoryBlueprintRange(
         generatedBlueprints,
         expectedProjectPath,

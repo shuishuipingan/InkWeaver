@@ -104,6 +104,11 @@ function ChapterCreationDialogSession({ isOpen, onClose, prefill }: Props) {
   const [purpose, setPurpose] = useState('')
   const [keyEvents, setKeyEvents] = useState('')
   const [characters, setCharacters] = useState('')
+  const [suspenseHook, setSuspenseHook] = useState('')
+  const [startState, setStartState] = useState('')
+  const [endState, setEndState] = useState('')
+  const [mustAvoid, setMustAvoid] = useState('')
+  const [povCharacter, setPovCharacter] = useState('')
   const [userGuidance, setUserGuidance] = useState('')
   const [knowledgeHint, setKnowledgeHint] = useState('')
   const [wordsTarget, setWordsTarget] = useState<number | ''>(DEFAULT_CHAPTER_WORDS_TARGET)
@@ -228,6 +233,11 @@ function ChapterCreationDialogSession({ isOpen, onClose, prefill }: Props) {
         setPurpose(String(prefill.purpose || ''))
         setKeyEvents(String(prefill.keyEvents || ''))
         setCharacters(String(prefill.characters || ''))
+        setSuspenseHook(String(prefill.suspenseHook || ''))
+        setStartState(String(prefill.startState || ''))
+        setEndState(String(prefill.endState || ''))
+        setMustAvoid(String(prefill.mustAvoid || ''))
+        setPovCharacter(String(prefill.povCharacter || ''))
         setUserGuidance(String(prefill.userGuidance || ''))
         setWordsTarget(defaultWordsTarget)
         setLoadedFromBlueprint(true)
@@ -346,7 +356,11 @@ function ChapterCreationDialogSession({ isOpen, onClose, prefill }: Props) {
           purpose,
           keyEvents,
           characters: characters.split(/[、,，]/u).map(value => value.trim()).filter(Boolean),
-          suspenseHook: '',
+          suspenseHook,
+          ...(startState.trim() ? { startState: startState.trim() } : {}),
+          ...(endState.trim() ? { endState: endState.trim() } : {}),
+          ...(mustAvoid.trim() ? { mustAvoid: mustAvoid.trim() } : {}),
+          ...(povCharacter.trim() ? { povCharacter: povCharacter.trim() } : {}),
           userGuidance,
           notes: '',
         }])
@@ -400,6 +414,11 @@ function ChapterCreationDialogSession({ isOpen, onClose, prefill }: Props) {
       purpose,
       keyEvents,
       characters,
+      suspenseHook,
+      startState,
+      endState,
+      mustAvoid,
+      povCharacter,
       userGuidance,
       knowledgeQueryHint: knowledgeHint,
       wordsTarget: normalizedWordsTarget,

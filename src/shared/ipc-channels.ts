@@ -1,3 +1,4 @@
+import type { WritingStatsSnapshot } from './writing-stats'
 /**
  * IPC 频道定义 — 渲染进程与主进程的类型安全通信契约
  * 所有 IPC 调用都通过此文件定义频道名和参数/返回值类型
@@ -120,6 +121,15 @@ export interface UpdateStateEvents {
 }
 
 // ===== 图片皮肤 =====
+export interface WritingStatsChannels {
+  'writing-stats:get': { args: []; return: WritingStatsSnapshot }
+  'writing-stats:set-goal': { args: [goal: number | null]; return: WritingStatsSnapshot }
+}
+
+export interface WritingStatsEvents {
+  'writing-stats:updated': WritingStatsSnapshot
+}
+
 export interface SkinChannels {
   'skin:get-state': {
     args: []
@@ -1343,8 +1353,8 @@ export interface MCPChannels {
 }
 
 // ===== 合并所有频道 =====
-export type AllInvokeChannels = WindowChannels & OfficialHomepageChannels & ModelProviderResourceChannels & ConfigChannels & UpdateChannels & SkinChannels & ProjectChannels & FileChannels & AppDataChannels & LLMChannels & DatabaseChannels & KnowledgeBaseChannels & ChapterLifecycleChannels & ImportChannels & MCPChannels
-export type AllEventChannels = LLMStreamEvents & UpdateStateEvents
+export type AllInvokeChannels = WritingStatsChannels & WindowChannels & OfficialHomepageChannels & ModelProviderResourceChannels & ConfigChannels & UpdateChannels & SkinChannels & ProjectChannels & FileChannels & AppDataChannels & LLMChannels & DatabaseChannels & KnowledgeBaseChannels & ChapterLifecycleChannels & ImportChannels & MCPChannels
+export type AllEventChannels = LLMStreamEvents & UpdateStateEvents & WritingStatsEvents
 
 /** 提取 invoke 频道名 */
 export type InvokeChannel = keyof AllInvokeChannels

@@ -37,7 +37,7 @@ describe('findBlueprintContinuityRisks', () => {
     }, [])
 
     expect(findings).toEqual([expect.objectContaining({
-      stableFactKey: expect.stringMatching(/^fact:[0-9a-f]{16}$/u),
+      stableFactKey: expect.stringMatching(/^fact:[0-9a-f]{16}:ch:2$/u),
       severity: 'warning',
       sourceChapter: 1,
       evidence: '表盖内侧刻着一组陌生坐标。',
@@ -374,6 +374,55 @@ describe('findBlueprintContinuityRisks', () => {
     const fourth = findMissingCharacterStateFindings(earlierChapter(1, ['赵阔']) as never, blueprintAt(4, ['赵阔']), scoped)
     expect(fourth).toHaveLength(1)
     expect(fourth[0]!.stableFactKey).toBe('missing:state:4:赵阔')
+  })
+
+
+  it('gives dead-character risks distinct chapter-scoped keys and honors legacy exemptions', () => {
+    const ch3 = findBlueprintContinuityRisks(projection, blueprintAt(3, ['顾舟']), [])
+    const ch4 = findBlueprintContinuityRisks(projection, blueprintAt(4, ['顾舟']), [])
+    expect(ch3).toHaveLength(1)
+    expect(ch4).toHaveLength(1)
+    expect(ch3[0]!.stableFactKey).not.toBe(ch4[0]!.stableFactKey)
+    // Scoped exemption only suppresses chapter 3
+    const afterScoped = findBlueprintContinuityRisks(projection, blueprintAt(4, ['顾舟']), [
+      { stableFactKey: ch3[0]!.stableFactKey, reason: '回忆', revoked: false },
+    ])
+    expect(afterScoped).toHaveLength(1)
+    // Legacy un-scoped key suppresses both chapters
+    const legacyKey = ch3[0]!.stableFactKey.replace(/:ch:\d+$/, '')
+    expect(findBlueprintContinuityRisks(projection, blueprintAt(3, ['顾舟']), [{ stableFactKey: legacyKey, reason: '旧豁免', revoked: false }])).toEqual([])
+    expect(findBlueprintContinuityRisks(projection, blueprintAt(4, ['顾舟']), [{ stableFactKey: legacyKey, reason: '旧豁免', revoked: false }])).toEqual([])
+  })
+
+  it('flags hostile relationship reversals as suspected warnings', () => {
+    const relProjection = [{
+      ...projection[0]!, 
+      facts: [{
+        category: 'character-state' as const,
+        entities: ['林舟', '沈月'],
+        statement: '林舟与沈月彻底决裂，成为死敌。',
+        sourceChapter: 1,
+        evidence: '两人在雨夜拔刀相向，断绝关系。',
+      }],
+    }]
+    const findings = findBlueprintContinuityRisks(relProjection, {
+      ...blueprintAt(2, ['林舟', '沈月']),
+      purpose: '林舟与沈月联手潜入档案库',
+      keyEvents: '两人决定合作并肩作战。',
+    }, [])
+    expect(findings).toHaveLength(1)
+    expect(findings[0]!.certainty).toBe('suspected')
+    expect(findings[0]!.issue.zhCN).toContain('关系状态')
+  })
+
+  it('flags blueprint self-contradictions against mustAvoid notes', () => {
+    const findings = findBlueprintContinuityRisks([], {
+      ...blueprintAt(2, ['林舟', '苏晚']),
+      mustAvoid: '不要让苏晚出场；不要揭示密室钥匙',
+      keyEvents: '苏晚突然现身并带走密室钥匙。',
+    }, [])
+    expect(findings).toHaveLength(2)
+    expect(findings.every(f => f.certainty === 'suspected' && f.stableFactKey.startsWith('mustavoid:2:'))).toBe(true)
   })
 
   it('treats an explicitly empty exemption list as no exemptions', () => {

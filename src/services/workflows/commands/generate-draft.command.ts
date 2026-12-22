@@ -35,6 +35,8 @@ import type { WritingLanguage } from '../../../shared/writing-language'
 import { factAppliesAtChapter, type FinalizedContinuityProjection } from '../../../shared/finalized-continuity'
 import type { NarrativeThreadView } from '../../../shared/narrative-thread'
 import { promptLanguageText } from '../../prompt-language'
+import { BLUEPRINT_BRIDGE_FIELDS } from '../../../shared/blueprint-bridge-fields'
+import { chapterTimeContinuity } from '../../../shared/chapter-time-continuity'
 import { countDraftUnits } from '../../../shared/draft-units'
 import { formatChapterHandoff } from '../../chapter-handoff-context'
 import type { ChapterHandoffRecord } from '../../../shared/chapter-handoff'
@@ -579,11 +581,31 @@ export class GenerateDraftCommand extends BaseWorkflowCommand {
       // ---- 章节公共区（首章与后续章都必须完整注入）----
       .withChapterInfo(this.chapterInfo)
       .withFutureBlueprints(futureBlueprintsStr)
-      .withUserGuidance(this.chapterInfo.userGuidance?.trim() || promptLanguageText(
-        writingLanguage,
-        '（无微操指导）',
-        '(no author guidance)',
-      ))
+      .withUserGuidance((() => {
+        const blocks: string[] = []
+        if (this.chapterInfo.userGuidance?.trim()) {
+          blocks.push(this.chapterInfo.userGuidance.trim())
+        }
+        const bridgeLines = BLUEPRINT_BRIDGE_FIELDS.flatMap(({ key, contract }) => {
+          const val = this.chapterInfo[key]?.trim()
+          if (!val) return []
+          return [`- ${promptLanguageText(writingLanguage, contract.zhCN, contract.enUS)}：${val}`]
+        })
+        if (this.chapterInfo.suspenseHook?.trim()) {
+          bridgeLines.push(`- ${promptLanguageText(writingLanguage, '章末悬念钩子（收尾须呼应并留下该悬念）', 'Ending suspense hook (close by echoing and leaving this hook)')}：${this.chapterInfo.suspenseHook.trim()}`)
+        }
+        if (bridgeLines.length > 0) {
+          blocks.push(promptLanguageText(writingLanguage, '【本章衔接、视角与钩子要求】', '[Chapter continuity, viewpoint, and hook requirements]') + '\n' + bridgeLines.join('\n'))
+        }
+        if (!isFirstChapter) {
+          blocks.push(chapterTimeContinuity(writingLanguage))
+        }
+        return blocks.join('\n\n') || promptLanguageText(
+          writingLanguage,
+          '（无微操指导）',
+          '(no author guidance)',
+        )
+      })())
 
     // Even a first chapter gets an explicit empty receipt so the UI can tell
     // the difference between “no history exists” and “history was omitted”.

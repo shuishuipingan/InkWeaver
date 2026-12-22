@@ -1,6 +1,14 @@
 import { ILLMProvider, LLMGenerateOptions, LLMResponse, LLMStreamOptions } from './provider.interface'
 import type { LLMFinishReason, ModelProfile, TokenUsage } from '../../src/shared/ipc-channels'
 import { resolveOpenAIChatCompletionsUrl } from './openai-compatible-endpoint'
+import {
+  CLOUD_GENERATE_TIMEOUT_MS,
+  describeConnectionFailure,
+  formatProviderHttpError,
+  isLocalEndpoint,
+  readProviderJsonReply,
+  shouldRetryWithMaxCompletionTokens,
+} from './response-safety'
 
 export class OpenAIProvider implements ILLMProvider {
   private normalizeFinishReason(reason: string | null | undefined): LLMFinishReason {
@@ -81,23 +89,38 @@ export class OpenAIProvider implements ILLMProvider {
       const url = resolveOpenAIChatCompletionsUrl(model.baseUrl, model.provider)
       const body = this.buildRequestBody(model, messages, opts, false)
 
-      const res = await fetch(url, {
+      const signal = opts.signal ?? (isLocalEndpoint(model.baseUrl) ? undefined : AbortSignal.timeout(CLOUD_GENERATE_TIMEOUT_MS))
+      const send = (payload: Record<string, unknown>) => fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${model.apiKey}`,
         },
-        body: JSON.stringify(body),
-        // 非流式请求没有外部取消信号，必须自带超时兜底，否则挂起的连接会卡死调用方。
-        signal: AbortSignal.timeout(120_000),
+        body: JSON.stringify(payload),
+        signal,
       })
 
+      let res = await send(body)
       if (!res.ok) {
         const text = await res.text()
-        return { success: false, content: '', finishReason: 'error', error: `API 调用失败 (${res.status}): ${text}` }
+        if (shouldRetryWithMaxCompletionTokens(res.status, text) && 'max_tokens' in body) {
+          const retryBody: Record<string, unknown> = { ...body, max_completion_tokens: body.max_tokens }
+          delete retryBody.max_tokens
+          res = await send(retryBody)
+          if (!res.ok) {
+            const retryText = await res.text()
+            return { success: false, content: '', finishReason: 'error', error: formatProviderHttpError('API 调用失败', res.status, retryText, model) }
+          }
+        } else {
+          return { success: false, content: '', finishReason: 'error', error: formatProviderHttpError('API 调用失败', res.status, text, model) }
+        }
       }
 
-      const data = await res.json() as {
+      const parsedReply = await readProviderJsonReply(res, model)
+      if (!parsedReply.ok) {
+        return { success: false, content: '', finishReason: 'error', error: parsedReply.error }
+      }
+      const data = parsedReply.data as {
         choices: Array<{
           message: { content: string; reasoning_content?: string }
           finish_reason?: string | null
@@ -143,7 +166,8 @@ export class OpenAIProvider implements ILLMProvider {
         usage,
       }
     } catch (error) {
-      return { success: false, content: '', finishReason: 'error', error: String(error) }
+      const finishReason = opts.signal?.aborted ? 'cancelled' : 'error'
+      return { success: false, content: '', finishReason, error: describeConnectionFailure(error, model) }
     }
   }
 
@@ -152,20 +176,32 @@ export class OpenAIProvider implements ILLMProvider {
       const url = resolveOpenAIChatCompletionsUrl(model.baseUrl, model.provider)
       const body = this.buildRequestBody(model, messages, opts, true)
 
-      const res = await fetch(url, {
+      const send = (payload: Record<string, unknown>) => fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${model.apiKey}`,
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify(payload),
         signal: opts.signal,
       })
 
+      let res = await send(body)
       if (!res.ok) {
         const text = await res.text()
-        opts.onError(`API 调用失败 (${res.status}): ${text}`)
-        return
+        if (shouldRetryWithMaxCompletionTokens(res.status, text) && 'max_tokens' in body) {
+          const retryBody: Record<string, unknown> = { ...body, max_completion_tokens: body.max_tokens }
+          delete retryBody.max_tokens
+          res = await send(retryBody)
+          if (!res.ok) {
+            const retryText = await res.text()
+            opts.onError(formatProviderHttpError('API 调用失败', res.status, retryText, model))
+            return
+          }
+        } else {
+          opts.onError(formatProviderHttpError('API 调用失败', res.status, text, model))
+          return
+        }
       }
 
       const reader = res.body?.getReader()

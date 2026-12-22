@@ -15,7 +15,9 @@ export async function readConsistencyPreflight(
   const exemptions = await ipc.invokeWithProjectSession(
     session, 'db:consistency-exemption-list', session.projectPath,
   )
-  const findings = (await Promise.all(blueprints.map(async blueprint => {
+  const seen = new Set<string>()
+  const findings: ConsistencyFinding[] = []
+  const batches = await Promise.all(blueprints.map(async blueprint => {
     const projections = await ipc.invokeWithProjectSession(
       session, 'db:continuity-list-before', blueprint.chapterNumber, session.projectPath,
     )
@@ -23,6 +25,13 @@ export async function readConsistencyPreflight(
       ...findBlueprintContinuityRisks(projections, blueprint, exemptions),
       ...findMissingCharacterStateFindings(projections, blueprint, exemptions),
     ]
-  }))).flat()
+  }))
+  for (const batch of batches) {
+    for (const finding of batch) {
+      if (seen.has(finding.stableFactKey)) continue
+      seen.add(finding.stableFactKey)
+      findings.push(finding)
+    }
+  }
   return { findings, exemptions }
 }

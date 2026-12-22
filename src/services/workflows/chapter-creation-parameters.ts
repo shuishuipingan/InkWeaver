@@ -12,6 +12,11 @@ export interface ChapterCreationDialogInput {
   purpose: string
   keyEvents: string
   characters: string
+  suspenseHook?: string
+  startState?: string
+  endState?: string
+  mustAvoid?: string
+  povCharacter?: string
   userGuidance: string
   knowledgeQueryHint: string
   wordsTarget: number | ''
@@ -52,6 +57,11 @@ export function createChapterInfoFromDialogInput(input: ChapterCreationDialogInp
     purpose: input.purpose,
     characters: input.characters.split(/[、,，]/).map(s => s.trim()).filter(Boolean),
     keyEvents: input.keyEvents,
+    ...(input.suspenseHook?.trim() ? { suspenseHook: input.suspenseHook.trim() } : {}),
+    ...(input.startState?.trim() ? { startState: input.startState.trim() } : {}),
+    ...(input.endState?.trim() ? { endState: input.endState.trim() } : {}),
+    ...(input.mustAvoid?.trim() ? { mustAvoid: input.mustAvoid.trim() } : {}),
+    ...(input.povCharacter?.trim() ? { povCharacter: input.povCharacter.trim() } : {}),
     userGuidance: input.userGuidance,
     wordsTarget: normalizeChapterWordsTarget(input.wordsTarget, input.defaultWordsTarget),
     knowledgeQueryHint: input.knowledgeQueryHint.trim() || undefined,

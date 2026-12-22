@@ -143,6 +143,10 @@ function createTables(db: BetterSqlite3.Database, importSourceSecret?: Buffer) {
       key_events TEXT DEFAULT '',                 -- 关键事件
       characters TEXT DEFAULT '[]',               -- 出场角色 (JSON Array)
       suspense_hook TEXT DEFAULT '',              -- 悬念钩子
+      start_state TEXT DEFAULT '',                -- 本章起点（前一章结束时的局面）
+      end_state TEXT DEFAULT '',                  -- 本章终点（写到哪里收住）
+      must_avoid TEXT DEFAULT '',                 -- 本章不要写
+      pov_character TEXT DEFAULT '',              -- 视角人物
       user_guidance TEXT DEFAULT '',              -- 用户预设指导
       notes TEXT DEFAULT '',                      -- 后处理提取的章节要点
       notes_updated_at TEXT DEFAULT '',           -- notes 提取时间
@@ -1065,6 +1069,16 @@ function createTables(db: BetterSqlite3.Database, importSourceSecret?: Buffer) {
     if (legacySource) db.exec(`UPDATE project_core SET ${column} = COALESCE(${legacySource}, '')`)
     projectCoreColumns.add(column)
   }
+  // 蓝图「前后衔接与视角」：老作品打开时补列，空值表示作者没填。
+  const blueprintColumns = new Set(
+    (db.prepare('PRAGMA table_info(blueprints)').all() as Array<{ name: string }>).map(column => column.name),
+  )
+  for (const column of ['start_state', 'end_state', 'must_avoid', 'pov_character']) {
+    if (blueprintColumns.has(column)) continue
+    db.exec(`ALTER TABLE blueprints ADD COLUMN ${column} TEXT DEFAULT ''`)
+    blueprintColumns.add(column)
+  }
+
   addProjectCoreTextColumn('core_outline', 'synopsis')
   addProjectCoreTextColumn('world_setting', 'worldbuilding')
   addProjectCoreTextColumn('protagonist_profile')

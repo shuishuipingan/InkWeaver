@@ -18,6 +18,7 @@ import { CharacterRepository } from '../repositories/character-repository'
 import { CharacterRosterRepository } from '../repositories/character-roster-repository'
 import type { CharacterRosterCommitRequest } from '../../src/shared/character-roster'
 import { DraftRepository } from '../repositories/draft-repository'
+import { recordWriting } from '../services/writing-stats-ledger'
 import { FinalizedDraftImportRepository } from '../repositories/finalized-draft-import-repository'
 import { FinalizationRepository } from '../repositories/finalization-repository'
 import type { FinalizedDraftImportRequest } from '../../src/shared/finalized-draft-import'
@@ -723,6 +724,9 @@ export function registerDatabaseController() {
     try {
       assertRequiredExpectedProjectPath(getCurrentProjectPath(), expectedProjectPath)
       const id = DraftRepository.create(params)
+      if (params.content) {
+        recordWriting({ kind: 'ai-draft', key: `${expectedProjectPath}#${id}`, content: params.content })
+      }
       return { success: true, id }
     } catch (err) {
       return { success: false, error: String(err) }
@@ -1077,7 +1081,9 @@ export function registerDatabaseController() {
       if (draft.status === 'finalized') {
         throw new Error('已定稿正文为只读内容，不能再修改')
       }
+      const before = DraftRepository.getFull(id)?.content ?? ''
       DraftRepository.updateContent(id, content, wordCount)
+      recordWriting({ kind: 'author-edit', before, after: content })
       return { success: true }
     } catch (err) {
       return { success: false, error: String(err) }

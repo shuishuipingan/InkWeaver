@@ -13,6 +13,7 @@ import {
   workflowWritingLanguage,
 } from '../workflow-project-session'
 import { promptLanguageText } from '../../prompt-language'
+import { reviewTimeContinuity } from '../../../shared/chapter-time-continuity'
 import { readConsistencyPreflight } from '../../consistency-preflight'
 import { mergeConsistencyFindingsIntoReview, type ReviewLike } from '../../../shared/consistency-preflight'
 import {
@@ -113,15 +114,27 @@ export class ReviewChapterCommand extends BaseWorkflowCommand<string> {
       systemRole: `${template.systemRole || ''}\n\n${this.reviewScopeGuidance(writingLanguage)}`,
     }
 
+    const mustAvoidText = blueprint?.mustAvoid?.trim()
+    const mustAvoidFocus = mustAvoidText
+      ? promptLanguageText(
+          writingLanguage,
+          `【本章不要写（逐条核对）】\n${mustAvoidText}\n若正文中出现了以上禁止内容，必须列为严重问题（severity: "error"）并附上原文 quote。`,
+          `[Keep out of this chapter — verify every item]\n${mustAvoidText}\nIf the draft writes any prohibited item above, report it as severity "error" with the exact quote.`,
+        )
+      : ''
+    const combinedReviewFocus = [
+      this.params.reviewFocus || '',
+      mustAvoidFocus,
+      reviewTimeContinuity(writingLanguage),
+      this.reviewScopeGuidance(writingLanguage),
+    ].filter(Boolean).join('\n\n')
+
     const promptBuilder = new ReviewPromptBuilder(reviewTemplate, writingLanguage)
       .withChapterContent(draft)
       .withCharacterStates(characterState)
       .withGlobalSummary(contextSummary)
       .withWorldBuilding(worldBuilding)
-      .withReviewFocus([
-        this.params.reviewFocus || '',
-        this.reviewScopeGuidance(writingLanguage),
-      ].filter(Boolean).join('\n\n'))
+      .withReviewFocus(combinedReviewFocus)
 
     callbacks.log(text('调用 AI 审查员对本章进行多维度扫描...', 'Running the AI continuity review...'))
 
@@ -152,6 +165,8 @@ export class ReviewChapterCommand extends BaseWorkflowCommand<string> {
           .withWorldBuilding(worldBuilding)
           .withReviewFocus([
             this.params.reviewFocus || '',
+            mustAvoidFocus,
+            reviewTimeContinuity(writingLanguage),
             this.reviewScopeGuidance(writingLanguage),
           promptLanguageText(
             writingLanguage,

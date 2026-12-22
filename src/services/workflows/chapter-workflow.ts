@@ -26,6 +26,10 @@ export interface ChapterInfo {
   characters: string[]
   keyEvents: string
   suspenseHook?: string
+  startState?: string
+  endState?: string
+  mustAvoid?: string
+  povCharacter?: string
   userGuidance?: string
   /** 本次单章创作的用户目标字数；未提供时沿用项目默认值。 */
   wordsTarget?: number
@@ -256,6 +260,10 @@ export function resumeChapterDraftWorkflowFromCheckpoint(
     characters,
     keyEvents,
     suspenseHook: typeof metadata.suspenseHook === 'string' ? metadata.suspenseHook : undefined,
+    startState: typeof metadata.startState === 'string' ? metadata.startState : undefined,
+    endState: typeof metadata.endState === 'string' ? metadata.endState : undefined,
+    mustAvoid: typeof metadata.mustAvoid === 'string' ? metadata.mustAvoid : undefined,
+    povCharacter: typeof metadata.povCharacter === 'string' ? metadata.povCharacter : undefined,
     userGuidance: typeof metadata.userGuidance === 'string' ? metadata.userGuidance : undefined,
     wordsTarget,
   }, currentSession, { generationModelId })
@@ -504,6 +512,10 @@ export function createChapterWorkflow(
       charactersJson: JSON.stringify(chapterInfo.characters),
       keyEvents: chapterInfo.keyEvents,
       ...(chapterInfo.suspenseHook === undefined ? {} : { suspenseHook: chapterInfo.suspenseHook }),
+      ...(chapterInfo.startState === undefined ? {} : { startState: chapterInfo.startState }),
+      ...(chapterInfo.endState === undefined ? {} : { endState: chapterInfo.endState }),
+      ...(chapterInfo.mustAvoid === undefined ? {} : { mustAvoid: chapterInfo.mustAvoid }),
+      ...(chapterInfo.povCharacter === undefined ? {} : { povCharacter: chapterInfo.povCharacter }),
       ...(chapterInfo.userGuidance === undefined ? {} : { userGuidance: chapterInfo.userGuidance }),
       wordsTarget: chapterWordsTarget,
       ...(generationModelId ? { generationModelId } : {}),

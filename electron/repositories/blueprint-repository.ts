@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto'
 import { getProjectDb } from '../database'
 import { CharacterRosterRepository } from './character-roster-repository'
 import { blueprintCharacterSyncFactError } from '../../src/shared/blueprint-character-sync-evidence'
+import type { BlueprintBridge } from '../../src/shared/blueprint-bridge-fields'
 
 /** 蓝图行类型（DB 蛇形命名） */
 export interface BlueprintRow {
@@ -18,6 +19,10 @@ export interface BlueprintRow {
     key_events: string
     characters: string
     suspense_hook: string
+    start_state: string
+    end_state: string
+    must_avoid: string
+    pov_character: string
     user_guidance: string
     notes: string
     notes_updated_at: string
@@ -26,7 +31,7 @@ export interface BlueprintRow {
 }
 
 /** 前端使用的驼峰接口 */
-export interface BlueprintData {
+export interface BlueprintData extends BlueprintBridge {
     chapterNumber: number
     title: string
     role: string
@@ -140,6 +145,10 @@ function rowToData(row: BlueprintRow): BlueprintData {
         keyEvents: row.key_events,
         characters: chars,
         suspenseHook: row.suspense_hook,
+        ...(row.start_state?.trim() ? { startState: row.start_state } : {}),
+        ...(row.end_state?.trim() ? { endState: row.end_state } : {}),
+        ...(row.must_avoid?.trim() ? { mustAvoid: row.must_avoid } : {}),
+        ...(row.pov_character?.trim() ? { povCharacter: row.pov_character } : {}),
         userGuidance: row.user_guidance,
         notes: row.notes,
         notesUpdatedAt: row.notes_updated_at,
@@ -497,8 +506,9 @@ export class BlueprintRepository {
         db.prepare(`
       INSERT INTO blueprints (
         chapter_number, title, role, purpose, key_events, characters,
-        suspense_hook, user_guidance, notes, notes_updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        suspense_hook, start_state, end_state, must_avoid, pov_character,
+        user_guidance, notes, notes_updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(chapter_number) DO UPDATE SET
         title = excluded.title,
         role = excluded.role,
@@ -506,6 +516,10 @@ export class BlueprintRepository {
         key_events = excluded.key_events,
         characters = excluded.characters,
         suspense_hook = excluded.suspense_hook,
+        start_state = excluded.start_state,
+        end_state = excluded.end_state,
+        must_avoid = excluded.must_avoid,
+        pov_character = excluded.pov_character,
         user_guidance = excluded.user_guidance,
         notes = excluded.notes,
         notes_updated_at = excluded.notes_updated_at,
@@ -518,6 +532,10 @@ export class BlueprintRepository {
             data.keyEvents,
             JSON.stringify(data.characters),
             data.suspenseHook,
+            data.startState ?? '',
+            data.endState ?? '',
+            data.mustAvoid ?? '',
+            data.povCharacter ?? '',
             data.userGuidance,
             data.notes,
             data.notesUpdatedAt,

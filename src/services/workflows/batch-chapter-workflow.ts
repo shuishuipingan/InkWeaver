@@ -124,6 +124,10 @@ function toChapterInfo(
     characters: Array.isArray(blueprint.characters) ? blueprint.characters : [],
     keyEvents: blueprint.keyEvents || '',
     suspenseHook: blueprint.suspenseHook || '',
+    ...(blueprint.startState?.trim() ? { startState: blueprint.startState } : {}),
+    ...(blueprint.endState?.trim() ? { endState: blueprint.endState } : {}),
+    ...(blueprint.mustAvoid?.trim() ? { mustAvoid: blueprint.mustAvoid } : {}),
+    ...(blueprint.povCharacter?.trim() ? { povCharacter: blueprint.povCharacter } : {}),
     userGuidance: blueprint.userGuidance || '',
     wordsTarget: chapterWordsTarget,
   }

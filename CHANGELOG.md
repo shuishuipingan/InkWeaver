@@ -2,6 +2,64 @@
 
 本文件按用户可见行为记录变更。桌面版本不发布 npm；DSH 插件沿用已发布的 `1.2.0` 包。`1.2.0` 已从同一源码 commit 完成工程验收、三平台资产回读和正式 Release；`1.1.0` 的历史 Release 收据保留在 `docs/upgrade/`，不与 1.2.0 混用。
 
+## 1.5.0 — 2026-12-22
+
+### 新增功能
+
+- 底部状态栏新增「今日字数」与每日目标统计：跨全部作品实时汇总今日手写与 AI 生成字数，点击可查看最近 14 天手写/AI 柱状图并设置或清除每日目标。统计独立保存在用户数据目录，不改变作品数据库版本，损坏时自动隔离备份，导入的旧稿不计入今日字数。
+- 章节蓝图新增可选的「前后衔接与视角」区块：可填写本章起点、本章终点、本章不要写与视角人物；当上一章填有终点且本章起点为空时，可一键「沿用第 N 章的终点」。写稿时自动注入上述约束，审稿时逐条核对「本章不要写」并要求对违规内容标注原文。
+- 一致性预检新增两类规则：检测已定稿事实中的对立/决裂关系与当前蓝图合作/和解安排之间的疑似冲突；检测蓝图自身「本章不要写」与出场名单/事件描述之间的自相矛盾提示。
+
+### 体验优化
+
+- 连续写稿与审稿加入同日时间承接说明：未明确写明跨日或间隔时默认紧接上一章同日推进，审修时以正文明确时点为先。
+- 一致性预检面板显示待核对线索数量徽标、保存安排后自动清空对应输入框，并在「已保存安排」中标注每条记录的作用范围（「第 N 章」或旧版「全书通用」）。
+- 内置「大神级修稿」与「审稿驱动修稿」提示词加入中文弯引号“”‘’保留要求，避免修稿把中文引号改成英文直引号。
+- 更新应用桌面图标（Windows / macOS）。
+
+### 问题修复
+
+- 修复从蓝图发起单章创作时未把「悬念钩子」与衔接字段传入预检和写稿工作流的问题，并同步支持断点恢复与批量创作。
+- 修复重新生成章节蓝图时可能清空作者已填写的微操指导、章节要点与衔接字段的问题；新结果留空的字段现在保留原值。
+- 修复一致性预检中死亡终态、时间线、知情范围、地点与物品归属冲突的标识缺少章节号的问题：同一角色或事实在多章重复出现时不再撞键、串值或跨章连带静默，同时继续兼容旧版未带章节号的已保存安排；首次登场不报提示、保存安排即生效等现有修复全部保留。
+- 修复模型服务返回 HTTP 401/403、超长错误页或 HTTP 200 伪装网页/错误对象时报错不可读或可能带出 API Key 的问题：现自动将密钥脱敏为 `***`、将错误正文截断在 2000 字以内、识别 401/403 为 API Key 问题，并将连接失败归类为可读中文提示。
+- 修复 OpenAI 兼容端点不接受 `max_tokens`（HTTP 400）的问题：自动改用 `max_completion_tokens` 重试一次。
+- 修复本机慢模型非流式请求约 2 分钟即被超时断开的问题，并将测试连接超时调整为云端 30 秒 / 本机 120 秒。
+
+### 其他变更
+
+- DSH 插件继续保持 `@shuishuipingan/inkweaver-dsh`（1.2.0）不变。
+- 保持 Windows、macOS、Linux x64 同提交发布。Linux 文件为 inkweaver-linux-x64-1.5.0.AppImage、inkweaver-linux-x64-1.5.0.deb、inkweaver-linux-x64-1.5.0.rpm 及 SHA-256；运行资格覆盖 Ubuntu 22.04、Debian 13、Fedora 44，glibc 2.35 基线及 --appimage-extract-and-run 检查继续有效，包未签名。
+
+## 1.5.0 — 2026-12-22 (English)
+
+### Added
+
+- Added a Today's Words segment and popover in the status bar: tracks daily author and AI-written words across all books, shows a 14-day bar chart, and supports an optional daily word goal. Stored separately in the user data directory without changing the project database format; imported manuscripts are excluded.
+- Added an optional "Continuity bridge & POV" section to chapter blueprints (`startState`, `endState`, `mustAvoid`, `povCharacter`) with a one-click "Use Ch. N end" button when the previous chapter has an end state. Filled values are sent during drafting, and `mustAvoid` items are checked during chapter review with exact quotes required on violations.
+- Added two consistency preflight rules: possible relationship reversals between finalized hostile/estranged states and cooperative blueprint plans, and self-contradictions against a chapter's own `mustAvoid` list.
+
+### Improved
+
+- Added same-day time-continuity guidance to drafting and review prompts when no day change or time gap is specified.
+- Updated the consistency preflight panel with a pending-count badge, automatic clearing of saved reason inputs, and per-item scope badges ("Ch. N" vs legacy "All chapters").
+- Updated built-in refinement prompts to preserve Chinese curly quotation marks instead of converting them to straight ASCII quotes.
+- Updated the desktop application icon for Windows and macOS.
+
+### Fixed
+
+- Fixed single-chapter creation from blueprints dropping `suspenseHook` and bridge fields during preflight, drafting, batch runs, and resume metadata restoration.
+- Fixed blueprint regeneration clearing saved author guidance, chapter notes, and filled bridge fields when newly generated items leave them blank.
+- Fixed missing chapter scope in `stableFactKey` for dead-character, timeline, knowledge-boundary, location, and item-ownership findings in consistency preflight so multi-chapter occurrences no longer collide or cross-dismiss; legacy un-scoped exemptions remain honored, and all prior fixes (first-appearance silence and effective saved arrangements) are preserved.
+- Fixed provider HTTP error handling to redact API keys as `***`, truncate bodies to 2,000 characters, reject HTTP 200 HTML login pages and error envelopes, surface clear 401/403 API key guidance, and classify network failures.
+- Fixed OpenAI-compatible relays rejecting `max_tokens` with HTTP 400 by retrying once with `max_completion_tokens`.
+- Removed the hard 120-second timeout for local non-streaming model requests and set connection-test timeouts to 30 seconds (cloud) / 120 seconds (local).
+
+### Other changes
+
+- Kept the DSH plugin package name `@shuishuipingan/inkweaver-dsh` (1.2.0) unchanged.
+- Continues Windows, macOS and Linux x64 same-commit releases. Linux packages: inkweaver-linux-x64-1.5.0.AppImage, inkweaver-linux-x64-1.5.0.deb, inkweaver-linux-x64-1.5.0.rpm with SHA-256. Qualification covers Ubuntu 22.04, Debian 13, Fedora 44, the glibc 2.35 baseline and --appimage-extract-and-run. Linux packages are unsigned.
+
 ## 1.4.8 — 2026-10-09
 
 ### 修复

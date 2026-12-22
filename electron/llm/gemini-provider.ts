@@ -1,5 +1,12 @@
 import { ILLMProvider, LLMGenerateOptions, LLMResponse, LLMStreamOptions } from './provider.interface'
 import type { LLMFinishReason, ModelProfile, TokenUsage } from '../../src/shared/ipc-channels'
+import {
+  CLOUD_GENERATE_TIMEOUT_MS,
+  describeConnectionFailure,
+  formatProviderHttpError,
+  isLocalEndpoint,
+  readProviderJsonReply,
+} from './response-safety'
 
 interface GeminiTextPart {
   text?: string
@@ -120,16 +127,20 @@ export class GeminiProvider implements ILLMProvider {
           'x-goog-api-key': model.apiKey,
         },
         body: JSON.stringify(body),
-        // 普通非流式请求自带超时；流式恢复复用原始取消信号。
-        signal: opts.signal ?? AbortSignal.timeout(120_000),
+        // 普通非流式请求按云端/本机区别处理；本机慢模型不强行 120 秒掐断。
+        signal: opts.signal ?? (isLocalEndpoint(model.baseUrl) ? undefined : AbortSignal.timeout(CLOUD_GENERATE_TIMEOUT_MS)),
       })
 
       if (!res.ok) {
         const text = await res.text()
-        return { success: false, content: '', finishReason: 'error', error: `Gemini API 调用失败 (${res.status}): ${text}` }
+        return { success: false, content: '', finishReason: 'error', error: formatProviderHttpError('Gemini API 调用失败', res.status, text, model) }
       }
 
-      const data = await res.json() as {
+      const parsedReply = await readProviderJsonReply(res, model)
+      if (!parsedReply.ok) {
+        return { success: false, content: '', finishReason: 'error', error: parsedReply.error }
+      }
+      const data = parsedReply.data as {
         candidates?: Array<{
           content?: { parts?: GeminiTextPart[] }
           finishReason?: string | null
@@ -181,7 +192,7 @@ export class GeminiProvider implements ILLMProvider {
       }
     } catch (error) {
       const finishReason = opts.signal?.aborted ? 'cancelled' : 'error'
-      return { success: false, content: '', finishReason, error: String(error) }
+      return { success: false, content: '', finishReason, error: describeConnectionFailure(error, model) }
     }
   }
 
@@ -223,7 +234,7 @@ export class GeminiProvider implements ILLMProvider {
 
       if (!res.ok) {
         const text = await res.text()
-        opts.onError(`Gemini API 调用失败 (${res.status}): ${text}`)
+        opts.onError(formatProviderHttpError('Gemini API 调用失败', res.status, text, model))
         return
       }
 
@@ -386,7 +397,7 @@ export class GeminiProvider implements ILLMProvider {
       if ((error as Error).name === 'AbortError') {
         opts.onError('已取消生成')
       } else {
-        opts.onError(String(error))
+        opts.onError(describeConnectionFailure(error, model))
       }
     }
   }

@@ -604,6 +604,11 @@ export default function ChapterCardEditor({ projectKey }: { projectKey: string }
       purpose: bp.purpose,
       keyEvents: bp.keyEvents,
       characters: bp.characters.join('、'),
+      suspenseHook: bp.suspenseHook || '',
+      startState: bp.startState || '',
+      endState: bp.endState || '',
+      mustAvoid: bp.mustAvoid || '',
+      povCharacter: bp.povCharacter || '',
       userGuidance: bp.userGuidance || '',
     })
   }
@@ -1002,6 +1007,70 @@ export default function ChapterCardEditor({ projectKey }: { projectKey: string }
                     rows={2}
                   />
                 </div>
+
+                {/* 前后衔接与视角（可选） */}
+                <details
+                  className="p-3 rounded-lg border"
+                  style={{ borderColor: 'var(--color-border)' }}
+                  open={Boolean(selected.startState?.trim() || selected.endState?.trim() || selected.mustAvoid?.trim() || selected.povCharacter?.trim())}
+                >
+                  <summary className="cursor-pointer text-xs font-medium select-none">
+                    {text('前后衔接与视角（可选）', 'Continuity bridge & POV (optional)')}
+                  </summary>
+                  <div className="mt-3 space-y-3">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label>{text('本章起点（上一章结束时的局面）', 'Chapter start (where the previous chapter left things)')}</Label>
+                        {(() => {
+                          const prev = blueprints.find(b => b.chapterNumber === selected.chapterNumber - 1)
+                          const prevEnd = prev?.endState?.trim()
+                          if (!prev || !prevEnd || selected.startState?.trim()) return null
+                          return (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => updateField('startState', prevEnd)}
+                            >
+                              {text(`沿用第 ${prev.chapterNumber} 章的终点`, `Use Ch. ${prev.chapterNumber} end`)}
+                            </Button>
+                          )
+                        })()}
+                      </div>
+                      <Textarea
+                        value={selected.startState ?? ''}
+                        onChange={e => updateField('startState', e.target.value)}
+                        placeholder={text('例：林舟刚逃出地牢，左臂受伤，身上只剩一把短刀', 'e.g. Lin Zhou has just escaped the dungeon, left arm wounded, carrying only a short knife')}
+                        rows={2}
+                      />
+                    </div>
+                    <div>
+                      <Label>{text('本章终点（写到哪里收住）', 'Chapter end (where the chapter stops)')}</Label>
+                      <Textarea
+                        value={selected.endState ?? ''}
+                        onChange={e => updateField('endState', e.target.value)}
+                        placeholder={text('例：林舟与苏晚在渡口会合，决定连夜南下', 'e.g. Lin Zhou meets Su Wan at the ferry and they decide to head south that night')}
+                        rows={2}
+                      />
+                    </div>
+                    <div>
+                      <Label>{text('本章不要写（审稿会逐条核对）', 'Keep out of this chapter (verified during review)')}</Label>
+                      <Textarea
+                        value={selected.mustAvoid ?? ''}
+                        onChange={e => updateField('mustAvoid', e.target.value)}
+                        placeholder={text('例：不要揭示苏晚的真实身份；反派本章不露面', 'e.g. Do not reveal Su Wan’s true identity; keep the villain off-screen')}
+                        rows={2}
+                      />
+                    </div>
+                    <div>
+                      <Label>{text('视角人物', 'Point of view')}</Label>
+                      <Input
+                        value={selected.povCharacter ?? ''}
+                        onChange={e => updateField('povCharacter', e.target.value)}
+                        placeholder={text('不指定（沿用全书视角）', 'Not set (use the book’s point of view)')}
+                      />
+                    </div>
+                  </div>
+                </details>
 
                 {/* 作者微操指导 — 特别标注，写稿时注入为最高优先级 */}
                 <div
