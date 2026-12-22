@@ -227,7 +227,7 @@ export default function TitleBar() {
         </div>
       </div>
 
-      <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="flex items-center gap-2 min-w-0 flex-1 overflow-x-auto overflow-y-hidden">
         <button className="writer-command-button" title={t('common.settings')} onClick={() => openSettings()}>
           <Menu size={17} strokeWidth={1.8} />
         </button>

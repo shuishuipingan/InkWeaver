@@ -2,6 +2,40 @@
 
 本文件按用户可见行为记录变更。桌面版本不发布 npm；DSH 插件沿用已发布的 `1.2.0` 包。`1.2.0` 已从同一源码 commit 完成工程验收、三平台资产回读和正式 Release；`1.1.0` 的历史 Release 收据保留在 `docs/upgrade/`，不与 1.2.0 混用。
 
+## 1.5.1 — 2026-12-22
+
+### 问题修复
+
+- 修复在「模型服务」设置中切换服务商时，旧服务商的 API Key 与模型名残留到新服务商的问题：切换即清空密钥、模型名与测试结果，避免把 A 家密钥带到 B 家配置；连接测试失败的错误信息也不再 3 秒后自动消失，留出足够的阅读时间（成功提示仍会自动消退）。
+- 修复章节卡片编辑器在快速切换章节时表单内容串写的问题：切换目标章节即重置表单，蓝图要点、悬念钩子、微操指导等可选字段为空时不再残留上一章的值。
+- 修复窄窗口或高缩放下标题栏中央工具栏挤压右侧窗口控制按钮的问题：工具栏现在可横向滚动，窗口控制按钮始终可见。
+- 修复代理设置的多项健壮性问题：服务器地址自动去除协议前缀、端口范围校验（1–65535）、localhost/127.0.0.1/::1 与本机网段始终直连（不受代理影响），关闭代理时立即恢复直连并同步会话代理状态。
+
+### DSH 插件
+
+- `@shuishuipingan/inkweaver-dsh` 升级到 **1.3.0**，适配 DSH **0.3.0-rc.3**：preset 发现与挂载迁移到 `AgentPresetRegistry` 程序化注册、设置页迁移到 `settings.section` 插槽、客户端视图迁移到 `dsh-client-ui-renderer` 槽位体系、模型工具调用迁移到批量执行与原生审批流水线。补齐插件包元数据（icon、双语 locale、keywords、`engines.dsh`）。测试套件（41 个文件 / 439 用例）全部迁移到 0.3.x 运行时并通过，含真实 Loader 的无密钥端到端资格链（初始化 → 审批 → 提案 → 持久化读回）。
+
+### 发布
+
+- 保持 Windows、macOS、Linux x64 同提交发布，包未签名。
+
+## 1.5.1 — 2026-12-22 (English)
+
+### Fixed
+
+- Fixed the model-service settings carrying the previous provider's API key and model name into a newly selected provider: switching providers now clears the key, model name and test result, and failed connection-test messages no longer auto-dismiss after 3 seconds (success toasts still fade automatically).
+- Fixed the chapter card editor cross-writing form state when switching chapters quickly: selecting a target chapter resets the form, and optional fields (blueprint notes, suspense hook, guidance) no longer retain the previous chapter's values when empty.
+- Fixed the title bar center toolbar squeezing out the window control buttons at narrow widths or high zoom: the toolbar now scrolls horizontally and the controls stay visible.
+- Fixed several proxy-settings robustness issues: protocol prefixes are stripped from the server address, the port is validated (1–65535), localhost/127.0.0.1/::1 and local-network addresses always bypass the proxy, and disabling the proxy restores direct connections immediately in sync with the session proxy state.
+
+### DSH plugin
+
+- `@shuishuipingan/inkweaver-dsh` bumped to **1.3.0**, adapting to DSH **0.3.0-rc.3**: preset discovery/mounting moved to programmatic `AgentPresetRegistry` registration, the settings page moved to the `settings.section` slot, client views moved to the `dsh-client-ui-renderer` slot system, and model tool calls moved to batched execution with the native approval pipeline. Package metadata completed (icon, bilingual locale, keywords, `engines.dsh`). The test suite (41 files / 439 tests) is fully migrated to the 0.3.x runtime and green, including the keyless real-Loader qualification chain (initialize → approve → propose → persisted read-back).
+
+### Release
+
+- Windows, macOS and Linux x64 same-commit releases continue; packages are unsigned.
+
 ## 1.5.0 — 2026-12-22
 
 ### 新增功能

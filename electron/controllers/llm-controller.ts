@@ -1,4 +1,4 @@
-import { ipcMain, BrowserWindow } from 'electron'
+import { ipcMain, BrowserWindow, session } from 'electron'
 import { runtimeLogger } from '../services/runtime-logger'
 import {
   readJsonFile,
@@ -78,22 +78,42 @@ function getModelConfig(modelId: string): ModelProfile | null {
   return models.find((m) => m.id === modelId) ?? null
 }
 
+const LOCAL_PROXY_BYPASS = 'localhost,127.0.0.1,::1,0.0.0.0,.local,<local>'
+
+function normalizeProxyHost(rawHost: string): string {
+  return rawHost.trim().replace(/^(?:https?|socks5?):\/\//iu, '').replace(/\/+$/u, '')
+}
+
 function applyProxyConfig() {
   try {
     const config = readJsonFile<GlobalConfig>(GLOBAL_CONFIG_PATH, DEFAULT_GLOBAL_CONFIG)
-    if (config.proxy?.enabled && config.proxy.host) {
-      const proxyUrl = config.proxy.type === 'socks5'
-        ? `socks5://${config.proxy.host}:${config.proxy.port}`
-        : `http://${config.proxy.host}:${config.proxy.port}`
+    const host = config.proxy?.enabled && config.proxy.host ? normalizeProxyHost(config.proxy.host) : ''
+    const port = Number(config.proxy?.port)
+    if (host && Number.isInteger(port) && port > 0 && port <= 65535) {
+      const scheme = config.proxy?.type === 'socks5' ? 'socks5' : 'http'
+      const proxyUrl = `${scheme}://${host}:${port}`
       process.env.HTTP_PROXY = proxyUrl
       process.env.HTTPS_PROXY = proxyUrl
       process.env.http_proxy = proxyUrl
       process.env.https_proxy = proxyUrl
+      process.env.NO_PROXY = LOCAL_PROXY_BYPASS
+      process.env.no_proxy = LOCAL_PROXY_BYPASS
+      if (typeof session?.defaultSession?.setProxy === 'function') {
+        void session.defaultSession.setProxy({
+          proxyRules: `${scheme}=${host}:${port}`,
+          proxyBypassRules: LOCAL_PROXY_BYPASS,
+        }).catch(() => { /* ignore session proxy error */ })
+      }
     } else {
       delete process.env.HTTP_PROXY
       delete process.env.HTTPS_PROXY
       delete process.env.http_proxy
       delete process.env.https_proxy
+      delete process.env.NO_PROXY
+      delete process.env.no_proxy
+      if (typeof session?.defaultSession?.setProxy === 'function') {
+        void session.defaultSession.setProxy({ mode: 'direct' }).catch(() => { /* ignore */ })
+      }
     }
   } catch { /* 忽略 */ }
 }

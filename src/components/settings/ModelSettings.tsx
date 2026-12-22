@@ -172,7 +172,9 @@ function ModelForm({
     const result = await testConnection(model)
     setTestResult(result)
     setTesting(false)
-    setTimeout(() => setTestResult(null), 3000)
+    if (result.success) {
+      setTimeout(() => setTestResult(null), 4000)
+    }
   }
 
   const [probing, setProbing] = useState(false)
@@ -241,7 +243,16 @@ function ModelForm({
       <div className="grid grid-cols-2 gap-2">
         <div>
           <Label>{text('服务商', 'Provider')}</Label>
-          <NativeSelect value={model.provider} onChange={(e) => update('provider', e.target.value as ModelProfile['provider'])}>
+          <NativeSelect
+            value={model.provider}
+            onChange={(e) => {
+              const nextProvider = e.target.value as ModelProfile['provider']
+              if (nextProvider === model.provider) return
+              setTestResult(null)
+              // 切换服务商时清空旧 API Key 和模型名，避免把旧密钥发到新服务地址。
+              onChange({ ...model, provider: nextProvider, apiKey: '', modelName: '' })
+            }}
+          >
             <option value="openai">OpenAI</option>
             <option value="deepseek">DeepSeek</option>
             <option value="gemini">Gemini</option>

@@ -938,7 +938,7 @@ export default function ChapterCardEditor({ projectKey }: { projectKey: string }
                 </div>
               </div>
 
-              <div className="space-y-3">
+              <div key={selected.chapterNumber} className="space-y-3">
                 {/* 基本信息 */}
                 <div className="grid grid-cols-3 gap-3">
                   <div>
@@ -954,7 +954,7 @@ export default function ChapterCardEditor({ projectKey }: { projectKey: string }
                   <div className="col-span-2">
                     <Label>{text('章节标题', 'Chapter title')}</Label>
                     <Input
-                      value={selected.title}
+                      value={selected.title ?? ''}
                       onChange={e => updateField('title', e.target.value)}
                       placeholder={text('引人入胜的章节标题', 'A compelling chapter title')}
                     />
@@ -981,7 +981,7 @@ export default function ChapterCardEditor({ projectKey }: { projectKey: string }
                 <div>
                   <Label>{text('主角小目标（本章最想解决的事）', 'Protagonist goal (the main thing to resolve in this chapter)')}</Label>
                   <Textarea
-                    value={selected.purpose}
+                    value={selected.purpose ?? ''}
                     onChange={e => updateField('purpose', e.target.value)}
                     placeholder={text('本章主角最迫切要解决的一件事...', 'The most urgent thing the protagonist needs to resolve in this chapter...')}
                     rows={2}
@@ -991,7 +991,7 @@ export default function ChapterCardEditor({ projectKey }: { projectKey: string }
                 <div>
                   <Label>{text('实质冲突与转折', 'Core conflict and turning point')}</Label>
                   <Textarea
-                    value={selected.keyEvents}
+                    value={selected.keyEvents ?? ''}
                     onChange={e => updateField('keyEvents', e.target.value)}
                     placeholder={text('主角做了什么，遭遇了什么反转，金手指怎么用的...', 'What the protagonist does, the reversal they encounter, and how special abilities are used...')}
                     rows={4}
@@ -1001,7 +1001,7 @@ export default function ChapterCardEditor({ projectKey }: { projectKey: string }
                 <div>
                   <Label>{text('末尾悬念钩子', 'Ending suspense hook')}</Label>
                   <Textarea
-                    value={selected.suspenseHook}
+                    value={selected.suspenseHook ?? ''}
                     onChange={e => updateField('suspenseHook', e.target.value)}
                     placeholder={text('一句话说明结尾留了什么悬念...', 'In one sentence, describe the suspense left at the end...')}
                     rows={2}
@@ -1090,7 +1090,7 @@ export default function ChapterCardEditor({ projectKey }: { projectKey: string }
                     </span>
                   </Label>
                   <Textarea
-                    value={selected.userGuidance}
+                    value={selected.userGuidance ?? ''}
                     onChange={e => updateField('userGuidance', e.target.value)}
                     placeholder={text(
                       '我想在这章加入一个意外的背叛...\n让反派在这章露出破绽...\n（不填则完全按蓝图走）',
