@@ -28,7 +28,9 @@ beforeEach(() => {
     INSERT INTO project_core (id, premise) VALUES ('main', '主角只有一个人格');
     CREATE TABLE blueprints (
       chapter_number INTEGER PRIMARY KEY, title TEXT DEFAULT '', role TEXT DEFAULT '', purpose TEXT DEFAULT '',
-      key_events TEXT DEFAULT '', characters TEXT DEFAULT '[]', suspense_hook TEXT DEFAULT '', user_guidance TEXT DEFAULT '',
+      key_events TEXT DEFAULT '', characters TEXT DEFAULT '[]', suspense_hook TEXT DEFAULT '',
+      start_state TEXT DEFAULT '', end_state TEXT DEFAULT '', must_avoid TEXT DEFAULT '', pov_character TEXT DEFAULT '',
+      user_guidance TEXT DEFAULT '',
       notes TEXT DEFAULT '', notes_updated_at TEXT DEFAULT '', created_at TEXT DEFAULT '', updated_at TEXT DEFAULT ''
     );
     INSERT INTO blueprints (chapter_number, title, purpose, characters) VALUES (1, '开端', '主角独自脱险', '["主角"]');
