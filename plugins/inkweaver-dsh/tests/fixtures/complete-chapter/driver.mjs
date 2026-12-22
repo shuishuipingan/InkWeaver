@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /** Test app that boots two fresh real-Loader contexts around one novel workspace. */
+import { randomUUID } from 'node:crypto'
 import { Context } from '@deepseek-ai/cordis'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { realpath } from 'node:fs/promises'
 import { dirname } from 'node:path'
@@ -47,10 +49,10 @@ async function bootConfig() {
 
 async function run(phase, task) {
   const ctx = await bootConfig()
-  const [agent] = ctx.agents.roots()
-  if (agent === undefined || ctx.agents.roots().length !== 1) {
+  const [agent] = ctx.agents.list()
+  if (agent === undefined) {
     await ctx.fiber.dispose()
-    throw new Error(`complete-chapter driver expected one root agent, found ${ctx.agents.roots().length}`)
+    throw new Error('complete-chapter driver: snapshot-backend did not publish the root agent')
   }
   const disposeListener = ctx.on('session/event', (session, event) => {
     if (session !== agent.session) return

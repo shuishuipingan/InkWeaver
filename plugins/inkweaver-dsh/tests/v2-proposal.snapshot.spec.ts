@@ -40,7 +40,6 @@ const WORKSPACE_ID = WorkspaceId('123e4567-e89b-42d3-a456-426614174201')
 function eventResultText(event: SessionEvent): string | undefined {
   if (event.type !== 'tool/result') return undefined
   return event.data.message.content
-    .flatMap(block => block.content)
     .filter(block => block.type === 'text')
     .map(block => block.type === 'text' ? block.text : '')
     .join('')

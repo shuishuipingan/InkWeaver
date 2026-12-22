@@ -5,6 +5,7 @@ import AgentRegistry from '@deepseek-ai/dsh-agent'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime, { defineTool } from '@deepseek-ai/dsh-tools'
+import * as ToolRegistryNative from '@deepseek-ai/dsh-tool-registry-native'
 import { describe, expect, it, vi } from 'vitest'
 import * as NovelAgent from '../src/agent.ts'
 import { createNovelToolDefinitions, novelApprovalGate, presentNovelChange } from '../src/agent.ts'
@@ -201,17 +202,30 @@ describe('AI novel agent tools', () => {
     expect(card.diffs[0]?.newText).toBe(asset.kind === 'asset' ? asset.text : undefined)
   })
 
-  it('removes its tools and approval listener when the plugin fiber unloads', async () => {
-    const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(AgentRegistry)
+ it('removes its tools and approval listener when the plugin fiber unloads', async () => {
+   const ctx = new Context()
+    ctx.provide(
+      'sessionProjections' as never,
+      {
+        register: () =>
+          Promise.resolve({
+            dispose: () => undefined,
+            stateOf: () => ({ turnOpen: true }),
+            read: () => null,
+            drive: () => undefined,
+          }),
+      } as never,
+    )
+   await ctx.plugin(SystemPrompt)
+   await ctx.plugin(ToolRuntime)
+    await ctx.plugin(ToolRegistryNative)
+   await ctx.plugin(AgentRegistry)
     const fiber = ctx.plugin(NovelAgent)
     await fiber
-    expect(ctx.tools.schemas().map(tool => tool.name)).toEqual(['novel_read', 'novel_apply_change'])
+    expect(ctx.tools.getAll().map(tool => tool.name)).toEqual(['novel_read', 'novel_apply_change'])
 
     await fiber.dispose()
-    expect(ctx.tools.schemas()).toEqual([])
+    expect(ctx.tools.getAll()).toEqual([])
     ctx.tools.register(defineTool({
       name: 'novel_apply_change',
       description: 'lifecycle probe',
@@ -220,10 +234,15 @@ describe('AI novel agent tools', () => {
       execute: async () => 'unloaded',
     }))
 
-    await expect(ctx.tools.execute({
-      callId: ToolCallId('after-unload'), name: 'novel_apply_change', arguments: {},
+   await expect(ctx.tools.execute({
+      calls: [{
+        type: 'tool-call' as const,
+        id: ToolCallId('after-unload'),
+        name: 'novel_apply_change',
+        arguments: JSON.stringify({}),
+      }],
       signal: new AbortController().signal,
-    })).resolves.toMatchObject({ isError: false, value: 'unloaded' })
+    })).resolves.toMatchObject({ results: [{ result: { isError: false, value: 'unloaded' } }] })
     await ctx.fiber.dispose()
   })
 

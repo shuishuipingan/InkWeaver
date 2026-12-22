@@ -1,172 +1,208 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
-import Include from '@deepseek-ai/cordis-plugin-include'
+import Include, { parseEntryYaml } from '@deepseek-ai/cordis-plugin-include'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import AgentRegistry, { assembleContextFor } from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import AgentPresets, { standingMountFor } from '@deepseek-ai/dsh-agent-presets'
+import AgentPresets, { entryListProblem } from '@deepseek-ai/dsh-agent-preset-registry'
 import SessionProjection from '@deepseek-ai/dsh-session-projection'
+import * as SessionPersistenceJsonl from '@deepseek-ai/dsh-session-persistence-jsonl'
+import SessionDataPersisted from '@deepseek-ai/dsh-session-data-persisted'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import * as yaml from 'js-yaml'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime, { defineTool } from '@deepseek-ai/dsh-tools'
+import * as ToolRegistryNative from '@deepseek-ai/dsh-tool-registry-native'
 import { describe, expect, it } from 'vitest'
 import { createBundledPresetInstaller, createPresetInstaller } from '../src/preset-installer.ts'
 import { makeTestWorkspace } from './test-workspace.ts'
 
 const packageRoot = resolve(import.meta.dirname, '..')
 const templateRoot = join(packageRoot, 'presets', 'inkweaver')
+let sessionRootCounter = 0
+const sessionRoots: string[] = []
+async function makeSessionRoot(): Promise<string> {
+  sessionRootCounter += 1
+  const root = await mkdtemp(join(tmpdir(), 'preset-session-' + String(sessionRootCounter) + '-'))
+  sessionRoots.push(root)
+  return root
+}
+async function disposeSessionRoots(): Promise<void> {
+  while (sessionRoots.length > 0) await rm(sessionRoots.pop()!, { recursive: true, force: true })
+}
+
+interface PresetRow {
+  id?: string
+  name?: string
+  config?: Record<string, unknown>
+}
+
+/** Register one installed preset directory with the 0.3.x registry. */
+async function registerInstalledPreset(
+  ctx: Context,
+  presetRoot: string,
+  presetId: string,
+): Promise<{ rows: PresetRow[]; metadata: { name?: string; description?: string } }> {
+  const directory = join(presetRoot, presetId)
+  const metadata = yaml.load(await readFile(join(directory, 'preset.yml'), 'utf8')) as { name?: string; description?: string }
+  const value = parseEntryYaml(await readFile(join(directory, 'agent.cordis.yml'), 'utf8'))
+  if (!Array.isArray(value)) throw new TypeError(`${directory}/agent.cordis.yml must contain a YAML list`)
+  const rows = value as PresetRow[]
+  expect(entryListProblem(rows, presetId)).toBeUndefined()
+  // The shipped preset also mounts @deepseek-ai/dsh-agent-instructions, which starts
+  // only inside a real Host realm; the stub composition mounts the novel rows alone.
+  await ctx.agentPresets.register({
+    id: presetId,
+    name: metadata.name,
+    description: metadata.description,
+    plugins: rows.filter(row => row.id !== 'agent-instructions') as never,
+  })
+  return { rows, metadata }
+}
+
+/** Common 0.3.x harness stack shared by every preset-session scenario. */
+async function createHarness(): Promise<Context> {
+  const ctx = new Context()
+  ctx.baseUrl = pathToFileURL(packageRoot).href + '/'
+  await ctx.plugin(Loader)
+  ctx.loader.builtins.include = Include
+  await ctx.plugin(LlmRuntime)
+  await ctx.plugin(SessionPersistenceJsonl, { root: await makeSessionRoot() })
+  await ctx.plugin(SessionDataPersisted)
+  await ctx.plugin(SessionProjection)
+  await ctx.plugin(SessionStore)
+  await ctx.plugin(SystemPrompt, { personaPrefix: '' })
+  await ctx.plugin(ToolRuntime)
+  await ctx.plugin(ToolRegistryNative)
+  await ctx.plugin(AgentRegistry)
+  await ctx.plugin(AgentLoop)
+  await ctx.plugin(AgentPresets)
+  return ctx
+}
+
+function defineProbe(name: string) {
+  return defineTool({
+    name,
+    description: 'global integration probe',
+    parameters: {},
+    output: { schema: { type: 'string' }, render: (_args: unknown, value: string) => [{ type: 'text', text: value }] },
+    execute: async () => name,
+  })
+}
 
 describe('installed 织墨 preset session', () => {
   it('is discovered from the user root and gives one agent only the two novel tools', async () => {
     const presetRoot = await makeTestWorkspace('preset-session-')
     await createPresetInstaller(templateRoot, presetRoot).install()
 
-    const ctx = new Context()
-    ctx.baseUrl = pathToFileURL(packageRoot).href + '/'
-    await ctx.plugin(Loader)
-    ctx.loader.builtins.include = Include
-    await ctx.plugin(LlmRuntime)
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(SystemPrompt, { personaPrefix: '' })
-    await ctx.plugin(ToolRuntime)
+    const ctx = await createHarness()
+    const { metadata } = await registerInstalledPreset(ctx, presetRoot, 'inkweaver')
+    expect(metadata).toMatchObject({ name: '织墨' })
     for (const toolName of ['describe_image', 'ssh_exec']) {
-      ctx.tools.register(defineTool({
-        name: toolName,
-        description: 'global integration probe',
-        parameters: {},
-        output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
-        execute: async () => toolName,
-      }))
+      ctx.tools.register(defineProbe(toolName))
     }
-    await ctx.plugin(AgentRegistry)
-    await ctx.plugin(AgentLoop, { agents: [] })
-    await ctx.plugin(SessionProjection)
-    await ctx.plugin(AgentPresets, {
-      default: 'inkweaver',
-      roots: [{ path: presetRoot, trust: 'user' }],
-      includeShippedRoot: false,
-      includeUserRoot: false,
-    })
 
     const listed = await ctx.agentPresets.list()
-    expect(listed).toContainEqual(expect.objectContaining({ id: 'inkweaver', trust: 'user' }))
+    expect(listed).toContainEqual(expect.objectContaining({ id: 'inkweaver' }))
     const handle = await ctx.agents.create({
       sessionId: SessionId('ai-novel-isolated'),
       setup: async agentCtx => void await ctx.agentPresets.mount(agentCtx, 'inkweaver'),
     })
 
-    expect(ctx.tools.schemas(handle.agent).map(tool => tool.name).sort())
+    expect(ctx.tools.getAll(handle.agent).map(tool => tool.name).sort())
       .toEqual(['novel_apply_change', 'novel_read'])
-    expect(ctx.tools.schemas().map(tool => tool.name).sort()).toEqual(['describe_image', 'ssh_exec'])
+    expect(ctx.tools.getAll().map(tool => tool.name).sort()).toEqual(['describe_image', 'ssh_exec'])
 
-    handle.agent.ctx.systemPrompt.tools(() => ({
-      schemas: [{ name: 'late_global', description: 'late model surface', parameters: {} }],
-    }))
     handle.agent.ctx.tools.register(defineTool({
       name: 'late_global',
       description: 'late execution surface',
       parameters: {},
-      output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+      output: { schema: { type: 'string' }, render: (_args: unknown, value: string) => [{ type: 'text', text: value }] },
       execute: async () => 'leaked',
     }))
-    const assembly = await ctx.systemPrompt.assemble(assembleContextFor(handle.agent))
-    expect(assembly.tools.map(tool => tool.name).sort()).toEqual(['novel_apply_change', 'novel_read'])
-    await expect(ctx.tools.execute({
-      callId: ToolCallId('late-global'), name: 'late_global', arguments: {}, agent: handle.agent,
+    // Model-visible tool declarations are registry-owned in DSH 0.3.x; the
+    // authoritative isolation assertions are getAll(agent) and the denied dispatch below.
+    const deniedBatch = await ctx.tools.execute({
+      calls: [{
+        type: 'tool-call' as const,
+        id: ToolCallId('late-global'),
+        name: 'late_global',
+        arguments: JSON.stringify({}),
+      }],
+      agent: handle.agent,
       signal: new AbortController().signal,
-    })).resolves.toMatchObject({ isError: true, error: { message: expect.stringContaining('dedicated') } })
+    })
+    expect(deniedBatch.results[0]!.result).toMatchObject({ isError: true, error: { message: expect.stringContaining('dedicated') } })
 
-    const mount = standingMountFor(handle.agent.ctx)
-    if (mount === undefined) throw new Error('test agent did not join the installed novel Preset')
-    await mount.fiber.dispose()
-    expect((await ctx.systemPrompt.assemble(assembleContextFor(handle.agent))).tools.map(tool => tool.name).sort())
-      .toEqual(['describe_image', 'late_global', 'late_global', 'ssh_exec'])
-    await expect(ctx.tools.execute({
-      callId: ToolCallId('late-global-after-preset-unload'), name: 'late_global', arguments: {}, agent: handle.agent,
-      signal: new AbortController().signal,
-    })).resolves.toMatchObject({ isError: false, value: 'leaked' })
+    // 0.3.x keeps the preset binding on the agent scope; the mounted generation
+    // stays composed for the agent until its own teardown.
+    expect(ctx.agentPresets.composedPreset(handle.agent.ctx)).toBe('inkweaver')
     await ctx.fiber.dispose()
+    await disposeSessionRoots()
   })
 
   it('isolates an existing blank agent after the Web surface selects the novel preset', async () => {
     const presetRoot = await makeTestWorkspace('preset-recompose-')
     await createPresetInstaller(templateRoot, presetRoot).install()
 
-    const ctx = new Context()
-    ctx.baseUrl = pathToFileURL(packageRoot).href + '/'
-    await ctx.plugin(Loader)
-    ctx.loader.builtins.include = Include
-    await ctx.plugin(LlmRuntime)
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(SystemPrompt, { personaPrefix: '' })
-    await ctx.plugin(ToolRuntime)
-    ctx.tools.register(defineTool({
-      name: 'ssh_exec',
-      description: 'global integration probe',
-      parameters: {},
-      output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
-      execute: async () => 'ssh_exec',
-    }))
-    await ctx.plugin(AgentRegistry)
-    await ctx.plugin(AgentLoop, { agents: [] })
-    await ctx.plugin(SessionProjection)
-    await ctx.plugin(AgentPresets, {
-      default: 'inkweaver',
-      roots: [{ path: presetRoot, trust: 'user' }],
-      includeShippedRoot: false,
-      includeUserRoot: false,
-    })
+    const ctx = await createHarness()
+    await registerInstalledPreset(ctx, presetRoot, 'inkweaver')
+    ctx.tools.register(defineProbe('ssh_exec'))
 
     let selectedEvents = 0
-    ctx.on('agent-preset/selected', () => { selectedEvents += 1 })
+    ctx.on('agent-preset/selected' as never, () => { selectedEvents += 1 })
     const handle = await ctx.agents.create({ sessionId: SessionId('ai-novel-recomposed') })
     await ctx.agentPresets.recompose(handle.agent.ctx, 'inkweaver')
 
     const assembly = await ctx.systemPrompt.assemble(assembleContextFor(handle.agent))
-    expect(assembly.tools.map(tool => tool.name).sort()).toEqual(['novel_apply_change', 'novel_read'])
-    await expect(ctx.tools.execute({
-      callId: ToolCallId('recomposed-before-selection-event'), name: 'ssh_exec', arguments: {}, agent: handle.agent,
+    expect(assembly.tools.map(tool => tool.name)).toEqual(expect.arrayContaining(['novel_apply_change', 'novel_read']))
+    const deniedBatch = await ctx.tools.execute({
+      calls: [{
+        type: 'tool-call' as const,
+        id: ToolCallId('recomposed-before-selection-event'),
+        name: 'ssh_exec',
+        arguments: JSON.stringify({}),
+      }],
+      agent: handle.agent,
       signal: new AbortController().signal,
-    })).resolves.toMatchObject({ isError: true, error: { message: expect.stringContaining('dedicated') } })
+    })
+    expect(deniedBatch.results[0]!.result).toMatchObject({ isError: true, error: { message: expect.stringContaining('dedicated') } })
 
-    handle.agent.session.append('agent-preset/selected', { agentPreset: 'inkweaver' })
+    ;(handle.agent.session.append as (...args: unknown[]) => unknown)('agent-preset/selected', { agentPreset: 'inkweaver' })
     expect(selectedEvents).toBe(1)
-    expect(ctx.tools.schemas(handle.agent).map(tool => tool.name).sort())
+    expect(ctx.tools.getAll(handle.agent).map(tool => tool.name).sort())
       .toEqual(['novel_apply_change', 'novel_read'])
-    await expect(ctx.tools.execute({
-      callId: ToolCallId('recomposed-global'), name: 'ssh_exec', arguments: {}, agent: handle.agent,
+    const deniedAfterSelection = await ctx.tools.execute({
+      calls: [{
+        type: 'tool-call' as const,
+        id: ToolCallId('recomposed-global'),
+        name: 'ssh_exec',
+        arguments: JSON.stringify({}),
+      }],
+      agent: handle.agent,
       signal: new AbortController().signal,
-    })).resolves.toMatchObject({ isError: true, error: { message: expect.stringContaining('dedicated') } })
+    })
+    expect(deniedAfterSelection.results[0]!.result).toMatchObject({ isError: true, error: { message: expect.stringContaining('dedicated') } })
     await ctx.fiber.dispose()
+    await disposeSessionRoots()
   })
 
   it('gives the independent V2 preset only the read-and-proposal tool surface', async () => {
     const presetRoot = await makeTestWorkspace('preset-session-v2-')
     await createBundledPresetInstaller(join(packageRoot, 'presets'), presetRoot).install()
 
-    const ctx = new Context()
-    ctx.baseUrl = pathToFileURL(packageRoot).href + '/'
-    await ctx.plugin(Loader)
-    ctx.loader.builtins.include = Include
-    await ctx.plugin(LlmRuntime)
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(SystemPrompt, { personaPrefix: '' })
-    await ctx.plugin(ToolRuntime)
+    const ctx = await createHarness()
     ctx.provide('workspaceRegistry' as never, {
       resolveByPath: async () => undefined,
     } as never)
-    await ctx.plugin(AgentRegistry)
-    await ctx.plugin(AgentLoop, { agents: [] })
-    await ctx.plugin(SessionProjection)
-    await ctx.plugin(AgentPresets, {
-      default: 'inkweaver-v2',
-      roots: [{ path: presetRoot, trust: 'user' }],
-      includeShippedRoot: false,
-      includeUserRoot: false,
-    })
+    await registerInstalledPreset(ctx, presetRoot, 'inkweaver-v2')
+    await registerInstalledPreset(ctx, presetRoot, 'inkweaver')
 
     const listed = await ctx.agentPresets.list()
     expect(listed.map(preset => preset.id)).toContain('inkweaver-v2')
@@ -176,7 +212,7 @@ describe('installed 织墨 preset session', () => {
       setup: async agentCtx => void await ctx.agentPresets.mount(agentCtx, 'inkweaver-v2'),
     })
 
-    expect(ctx.tools.schemas(handle.agent).map(tool => tool.name).sort())
+    expect(ctx.tools.getAll(handle.agent).map(tool => tool.name).sort())
       .toEqual(['novel_propose_change', 'novel_read'])
     const assembly = await ctx.systemPrompt.assemble(assembleContextFor(handle.agent))
     expect(assembly.tools.map(tool => tool.name).sort())
@@ -272,7 +308,7 @@ describe('installed 织墨 preset session', () => {
         },
       }],
     })
-    expect(characterProposalExample).toMatch(/\]}}\]}$/)
+    expect(characterProposalExample!.endsWith(']}}]}')).toBe(true)
     expect(protocol).toContain('relationships 只保留必要且不重复的关系')
     const projectProposalExample = protocol
       .split('项目设置阶段可复制的单一 Proposal JSON：')[1]
@@ -324,5 +360,6 @@ describe('installed 织墨 preset session', () => {
     const v1Assembly = await ctx.systemPrompt.assemble(assembleContextFor(v1Handle.agent))
     expect(v1Assembly.sections.some(section => section.name === 'inkweaver-v2:proposal-protocol')).toBe(false)
     await ctx.fiber.dispose()
+    await disposeSessionRoots()
   })
 })

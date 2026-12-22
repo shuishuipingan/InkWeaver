@@ -1,6 +1,7 @@
 /** Focused controller contract for V2's author-first, Proposal-only workbench. */
 
-import type { SessionId, WorkspaceId } from '@deepseek-ai/dsh-client-runtime/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { describe, expect, it, vi } from 'vitest'
 import type { NovelStateReadResult } from '../src/command-rpc.ts'
 import { v2AuthoringPrompt } from '../src/client/v2-authoring.ts'

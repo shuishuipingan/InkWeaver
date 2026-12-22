@@ -5,7 +5,8 @@ import { dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import type { Message, ToolSchema } from '@deepseek-ai/dsh-llm'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
-import { deriveEventMessage, foldSurface } from '@deepseek-ai/dsh-session/surface'
+import { deriveEventMessage } from '@deepseek-ai/dsh-session'
+import { foldSurface } from '@deepseek-ai/dsh-session-store'
 import { describe, expect, it } from 'vitest'
 import { makeTestWorkspace } from './test-workspace.ts'
 
@@ -55,11 +56,16 @@ function linesFor<T extends DriverLine['type']>(
 
 function eventResultText(event: SessionEvent): string | undefined {
   if (event.type !== 'tool/result') return undefined
-  return event.data.message.content
-    .flatMap(block => block.content)
-    .filter(block => block.type === 'text')
-    .map(block => block.type === 'text' ? block.text : '')
-    .join('')
+  const texts: string[] = []
+  const walk = (blocks: readonly unknown[]) => {
+    for (const block of blocks) {
+      const b = block as { type?: string; text?: string; content?: unknown }
+      if (b.type === 'text' && typeof b.text === 'string') texts.push(b.text)
+      else if (Array.isArray(b.content)) walk(b.content)
+    }
+  }
+  walk(event.data.message.content)
+  return texts.join('')
 }
 
 function requestBoundaryIndex(events: readonly SessionEvent[], startIndex: number): number {
@@ -220,6 +226,7 @@ describe('complete chapter keyless snapshot', () => {
         DSH_HOME: join(workspace, '.dsh'),
         DSH_AGENTS_HOME: join(workspace, '.agents'),
         DSH_NOVEL_PRESET_ROOT: join(packageRoot, 'presets'),
+        DSH_SESSION_ROOT: join(workspace, '.sessions'),
       },
       encoding: 'utf8',
       maxBuffer: 20 * 1024 * 1024,

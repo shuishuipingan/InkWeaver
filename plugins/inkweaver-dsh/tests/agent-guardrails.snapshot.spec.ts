@@ -48,7 +48,7 @@ function textOf(event: SessionEvent): string {
       .join('')
   }
   if (event.type === 'tool/result') {
-    return event.data.message.content.flatMap(block => block.content)
+    return event.data.message.content
       .filter(block => block.type === 'text')
       .map(block => block.type === 'text' ? block.text : '')
       .join('')

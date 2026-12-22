@@ -1,10 +1,14 @@
 /** Browser entry for the bundle. */
 
 import type { ClientConnectionRpc, ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client'
-import type { ClientContext, ISessions, IWorkspaces } from '@deepseek-ai/dsh-client-runtime/client'
+import type { Context } from '@deepseek-ai/cordis'
+import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { IWorkspaces } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
-import type {} from '@deepseek-ai/dsh-client-ui-settings-plugins/client'
+import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 import { parseNovelAssetReadResult, parseNovelContextReadResult } from '../context-types.ts'
 import {
   PresetSetupController,
@@ -125,7 +129,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Return the official idempotent sidebar-rail lease factory, or an explicit V2 compatibility failure. */
-function sidebarRailLeaseFactory(ctx: ClientContext): () => () => void {
+function sidebarRailLeaseFactory(ctx: Context): () => () => void {
   const layout = (ctx as unknown as { readonly layout?: unknown }).layout
   if (!isRecord(layout)) {
     return () => {
@@ -652,8 +656,8 @@ export function createNovelV2WorkbenchPort(
   return {
     hasQueuedAuthoringRequest: (sessionId, text) => {
       const queue = sessions?.binding(sessionId)?.session.getSnapshot().queue
-      return queue?.some(item => item.text === text
-        || item.content.some(block => block.type === 'text' && block.text === text)) ?? false
+      return queue?.some((item: { readonly text?: string | null; readonly content: readonly { readonly type: string; readonly text?: string }[] }) => item.text === text
+        || item.content.some((block: { readonly type: string; readonly text?: string }) => block.type === 'text' && block.text === text)) ?? false
     },
     prompt: async (sessionId, text) => {
       const session = sessions?.binding(sessionId)?.session
@@ -739,7 +743,7 @@ export function createNovelV2WorkbenchPort(
  * @param ctx Browser Cordis context.
  * @returns Nothing.
  */
-export function apply(ctx: ClientContext): void {
+export function apply(ctx: Context): void {
   const connection = ctx.get('connection') as unknown as ConnectionHandle
   const controller = new PresetSetupController(
     createPresetSetupPort(connection.rpc),
@@ -835,15 +839,11 @@ export function apply(ctx: ClientContext): void {
     order: 90,
     inject: workbenchInjected,
   }, NovelWorkbenchOverlay))
-  ctx.slots.inject('settings.plugin.item', () => ctx.slots.register({
-    name: 'settings.plugin.item',
-    // dsh-client-runtime@0.1.1-rc.2 (the official runtime paired with
-    // dsh@0.1.2-rc.1) still dispatches this slot as a list at runtime. Keep
-    // the stable id/order contract and cast only this compatibility seam;
-    // newer keyed hosts ignore the extra list metadata when they remount it.
-    key: 'inkweaver',
+  ctx.slots.inject('settings.section', () => ctx.slots.register({
+    name: 'settings.section',
     id: 'inkweaver',
     order: 90,
+    label: () => '织墨 InkWeaver',
     inject: workbenchInjected,
-  } as never, NovelPluginStatusCard))
+  }, NovelPluginStatusCard))
 }

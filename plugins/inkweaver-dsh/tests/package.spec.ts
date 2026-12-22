@@ -2,17 +2,16 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
-import Include, { entryListSchema } from '@deepseek-ai/cordis-plugin-include'
+import Include, { parseEntryYaml } from '@deepseek-ai/cordis-plugin-include'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
-import AgentPresets from '@deepseek-ai/dsh-agent-presets'
-import SessionProjection from '@deepseek-ai/dsh-session-projection'
+import AgentPresets, { entryListProblem } from '@deepseek-ai/dsh-agent-preset-registry'
 import * as yaml from 'js-yaml'
 import { describe, expect, it, vi } from 'vitest'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 async function yamlList(path: string): Promise<unknown[]> {
-  const value = yaml.load(await readFile(path, 'utf8'), { schema: entryListSchema })
+  const value = parseEntryYaml(await readFile(path, 'utf8'))
   if (!Array.isArray(value)) throw new TypeError(`${path} must contain a YAML list`)
   return value
 }
@@ -31,8 +30,18 @@ describe('installable AI novel bundle', () => {
     })
     expect(manifest.bugs).toEqual({ url: 'https://github.com/shuishuipingan/InkWeaver/issues' })
     expect(manifest.homepage).toBe('https://github.com/shuishuipingan/InkWeaver/tree/main/plugins/inkweaver-dsh#readme')
+    expect(manifest.keywords).toContain('dsh-plugin')
+    expect(manifest.engines?.dsh).toBe('^0.3.0-rc.3')
     for (const packagedFile of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) {
       await expect(readFile(join(root, packagedFile), 'utf8')).resolves.toContain('MIT')
+    }
+    const iconBytes = await readFile(join(root, 'icon.png'))
+    expect(iconBytes.byteLength).toBeGreaterThan(0)
+    expect(iconBytes.byteLength).toBeLessThanOrEqual(256 * 1024)
+    for (const localeFile of ['locale/en.json', 'locale/zh.json']) {
+      const meta = JSON.parse(await readFile(join(root, localeFile), 'utf8')) as { meta?: { title?: string; description?: string } }
+      expect(meta.meta?.title).toBeTruthy()
+      expect(meta.meta?.description).toBeTruthy()
     }
   })
 
@@ -45,11 +54,12 @@ describe('installable AI novel bundle', () => {
       client: {
         platform: 'web',
         inject: [
-          '@deepseek-ai/dsh-client-runtime',
           '@deepseek-ai/dsh-client-connection',
           '@deepseek-ai/dsh-client-ui-layout',
-          '@deepseek-ai/dsh-client-ui-settings-plugins',
+          '@deepseek-ai/dsh-client-ui-session',
+          '@deepseek-ai/dsh-client-ui-settings',
           '@deepseek-ai/dsh-client-ui-sidebar',
+          '@deepseek-ai/dsh-client-ui-workspace',
         ],
       },
     })
@@ -60,11 +70,10 @@ describe('installable AI novel bundle', () => {
     const intercept = vi.fn(() => async () => {})
     ctx.provide('connection' as never, { rpc: { handle, intercept } } as never)
     ctx.provide('workspaceRegistry' as never, { get: () => undefined } as never)
-    ctx.provide('settings' as never, { register: vi.fn() } as never)
+    ctx.provide('settings' as never, { configure: vi.fn(() => () => {}) } as never)
     ctx.provide('webServer' as never, { register: vi.fn(() => async () => {}) } as never)
     await ctx.plugin(Loader)
     ctx.loader.builtins.include = Include
-    await ctx.plugin(SessionProjection)
     try {
       await ctx.loader.create({
         name: 'cordis:include',
@@ -88,18 +97,17 @@ describe('installable AI novel bundle', () => {
     ctx.baseUrl = pathToFileURL(root).href + '/'
     await ctx.plugin(Loader)
     ctx.loader.builtins.include = Include
-    await ctx.plugin(SessionProjection)
-    await ctx.plugin(AgentPresets, {
-      default: 'inkweaver',
-      roots: [{ path: join(root, 'presets'), trust: 'system' }],
-      includeShippedRoot: false,
-      includeUserRoot: false,
-    })
-
-    const preset = (await ctx.agentPresets.list()).find(candidate => candidate.id === 'inkweaver')
-    expect(preset).toMatchObject({ name: '织墨', trust: 'system' })
-    expect(preset?.broken).toBeUndefined()
-    expect(preset?.path).toBe(join(presetRoot, 'agent.cordis.yml'))
+    ctx.provide('sessionProjections' as never, {
+      register: () => Promise.resolve({ dispose: () => {}, read: () => null, drive: () => {} }),
+    } as never)
+    ctx.provide('agents' as never, { list: () => [], get: () => undefined } as never)
+    ctx.provide('systemPrompt' as never, { section: () => () => {}, context: () => () => {}, variable: () => () => {}, getSectionOrder: () => 0 } as never)
+    ctx.provide('workingDirectory' as never, { resolve: () => root, current: () => root } as never)
+    ctx.provide('execHosts' as never, { list: () => [] } as never)
+    ctx.provide('tools' as never, { register: () => () => {}, restrict: () => () => {} } as never)
+    ctx.provide('workspaceRegistry' as never, { get: () => undefined } as never)
+    await ctx.plugin(AgentPresets, { default: 'inkweaver' })
+    await ctx.loader.await()
 
     const rows = await yamlList(join(presetRoot, 'agent.cordis.yml')) as Array<{
       id?: string
@@ -111,8 +119,21 @@ describe('installable AI novel bundle', () => {
       ['agent-instructions', '@deepseek-ai/dsh-agent-instructions'],
       ['novel-agent', '@shuishuipingan/inkweaver-dsh/agent'],
     ])
-    const metadata = yaml.load(await readFile(join(presetRoot, 'preset.yml'), 'utf8'))
+    expect(entryListProblem(rows, 'inkweaver')).toBeUndefined()
+    const metadata = yaml.load(await readFile(join(presetRoot, 'preset.yml'), 'utf8')) as { name?: string; description?: string }
     expect(metadata).toMatchObject({ name: '织墨' })
+    // The shipped preset also mounts @deepseek-ai/dsh-agent-instructions, which starts
+    // only inside a real Host realm (execHosts/profile services). This stub composition
+    // asserts the novel tools and persona rows, so the loader row is omitted here.
+    await ctx.agentPresets.register({
+      id: 'inkweaver',
+      name: metadata.name,
+      description: metadata.description,
+      plugins: rows.filter(row => row.id !== 'agent-instructions') as never,
+    })
+    const preset = (await ctx.agentPresets.list()).find(candidate => candidate.id === 'inkweaver')
+    expect(preset).toMatchObject({ name: '织墨' })
+    expect(preset?.broken).toBeUndefined()
     expect(JSON.stringify(rows)).not.toMatch(/bash|shell|tool-fs|str-replace|code-mode/i)
     const persona = rows.find(row => row.id === 'persona')?.config?.prefix ?? ''
     expect(persona).toContain('auto：')

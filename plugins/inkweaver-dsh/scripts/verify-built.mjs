@@ -4,18 +4,26 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import { Context } from '@deepseek-ai/cordis'
-import Include, { entryListSchema } from '@deepseek-ai/cordis-plugin-include'
+import Include, { parseEntryYaml } from '@deepseek-ai/cordis-plugin-include'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
-import AgentPresets from '@deepseek-ai/dsh-agent-presets'
-import SessionProjection from '@deepseek-ai/dsh-session-projection'
+import AgentPresets, { entryListProblem } from '@deepseek-ai/dsh-agent-preset-registry'
 import yaml from 'js-yaml'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
-for (const packagedLicenseFile of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) {
-  await readFile(join(root, packagedLicenseFile), 'utf8')
+for (const packagedLicenseFile of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'icon.png']) {
+  const bytes = await readFile(join(root, packagedLicenseFile))
   if (!manifest.files.includes(packagedLicenseFile)) {
     throw new Error(`${packagedLicenseFile} must be declared in package files`)
+  }
+  if (packagedLicenseFile === 'icon.png' && (bytes.byteLength === 0 || bytes.byteLength > 256 * 1024)) {
+    throw new Error(`icon.png must be non-empty and <= 256 KiB (got ${bytes.byteLength})`)
+  }
+}
+for (const localeFile of ['locale/en.json', 'locale/zh.json']) {
+  const meta = JSON.parse(await readFile(join(root, localeFile), 'utf8'))
+  if (!meta?.meta?.title || !meta?.meta?.description) {
+    throw new Error(`${localeFile} must declare meta.title and meta.description`)
   }
 }
 const clientSource = await readFile(join(root, 'lib', 'client.js'), 'utf8')
@@ -36,7 +44,6 @@ const clientModules = new Map([
   ['react', await import('react')],
   ['react/jsx-runtime', await import('react/jsx-runtime')],
   ['react-dom', await import('react-dom')],
-  ['@deepseek-ai/dsh-client-ui-primitives', { IconListPenOutline16: () => null }],
 ])
 const clientExports = clientHandoff.factory(specifier => {
   if (!clientModules.has(specifier)) throw new Error(`Unexpected emitted Client external: ${specifier}`)
@@ -46,7 +53,7 @@ if (typeof clientExports.apply !== 'function' || 'default' in clientExports) {
   throw new Error('The emitted Client factory must return named apply without a default export')
 }
 const patchPath = join(root, manifest.dsh.bundle.patch)
-const patches = yaml.load(await readFile(patchPath, 'utf8'), { schema: entryListSchema })
+const patches = parseEntryYaml(await readFile(patchPath, 'utf8'))
 if (!Array.isArray(patches)) throw new TypeError(`${patchPath} must contain a YAML list`)
 
 const host = new Context()
@@ -66,7 +73,7 @@ host.provide('connection', {
   },
 })
 host.provide('workspaceRegistry', { get: () => undefined })
-host.provide('settings', { register: () => ({}) })
+host.provide('settings', { configure: () => () => {} })
 host.provide('webServer', { register: () => async () => {} })
 await host.plugin(Loader)
 host.loader.builtins.include = Include
@@ -105,20 +112,44 @@ const roster = new Context()
 roster.baseUrl = pathToFileURL(root).href + '/'
 await roster.plugin(Loader)
 roster.loader.builtins.include = Include
-await roster.plugin(SessionProjection)
-await roster.plugin(AgentPresets, {
-  default: 'inkweaver',
-  roots: [{ path: join(root, 'presets'), trust: 'system' }],
-  includeShippedRoot: false,
-  includeUserRoot: false,
+roster.provide('sessionProjections', {
+  register: () => Promise.resolve({ dispose: () => {}, read: () => null, drive: () => {} }),
 })
+roster.provide('agents', { list: () => [], get: () => undefined })
+roster.provide('systemPrompt', { section: () => () => {}, context: () => () => {}, variable: () => () => {}, getSectionOrder: () => 0, register: () => () => {}, registerSection: () => () => {}, registerContext: () => () => {}, registerVariable: () => () => {} })
+roster.provide('workingDirectory', { resolve: () => root, current: () => root })
+roster.provide('execHosts', { list: () => [] })
+roster.provide('tools', { register: () => () => {}, restrict: () => () => {} })
+roster.provide('workspaceRegistry', { get: () => undefined })
+await roster.plugin(AgentPresets, { default: 'inkweaver' })
+await roster.loader.await()
 
 try {
+  for (const [id, expectedName] of [['inkweaver', '织墨'], ['inkweaver-v2', '织墨 V2']]) {
+    const meta = yaml.load(await readFile(join(root, 'presets', id, 'preset.yml'), 'utf8'))
+    const plugins = parseEntryYaml(await readFile(join(root, 'presets', id, 'agent.cordis.yml'), 'utf8'))
+    if (!Array.isArray(plugins)) throw new Error(`Preset ${id} agent.cordis.yml must be a YAML list`)
+    const problem = entryListProblem(plugins, id)
+    if (problem !== undefined) throw new Error(`Preset ${id} entry list invalid: ${problem}`)
+    if (meta?.name !== expectedName) throw new Error(`Preset ${id} metadata mismatch: ${JSON.stringify(meta)}`)
+    // The shipped composition also mounts @deepseek-ai/dsh-agent-instructions,
+    // which starts only inside a real Host realm; the verification roster mounts
+    // the persona and novel tool rows that this gate actually asserts.
+    await roster.agentPresets.register({
+      id,
+      name: meta.name,
+      description: meta.description,
+      plugins: plugins.filter(row => row.id !== 'agent-instructions'),
+    })
+  }
   const presets = await roster.agentPresets.list()
   for (const [id, name] of [['inkweaver', '织墨'], ['inkweaver-v2', '织墨 V2']]) {
     const preset = presets.find(candidate => candidate.id === id)
-    if (preset === undefined || preset.broken !== undefined || preset.name !== name) {
-      throw new Error(`Harness did not discover a usable ${id} preset: ${JSON.stringify(preset)}`)
+    if (preset === undefined || preset.name !== name) {
+      throw new Error(`Harness did not register preset ${id}: ${JSON.stringify(preset)}`)
+    }
+    if (preset.broken !== undefined) {
+      throw new Error(`Harness preset ${id} reported broken: ${preset.broken}`)
     }
   }
 } finally {

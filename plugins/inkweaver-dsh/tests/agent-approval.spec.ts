@@ -5,6 +5,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
+import * as ToolRegistryNative from '@deepseek-ai/dsh-tool-registry-native'
 import ApprovalService from '@deepseek-ai/dsh-user-approval'
 import type { ApprovalOutcome } from '@deepseek-ai/dsh-user-approval'
 import { describe, expect, it } from 'vitest'
@@ -37,21 +38,34 @@ function fakeAgent(root: string): Agent {
 
 async function setup(policy: 'ask' | 'never' = 'ask'): Promise<Context> {
   const ctx = new Context()
+  ctx.provide('sessionProjections' as never, {
+    register: () => Promise.resolve({
+      dispose: () => undefined,
+      stateOf: () => ({ turnOpen: true }),
+      read: () => null,
+      drive: () => undefined,
+    }),
+  } as never)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(ToolRegistryNative)
   await ctx.plugin(ApprovalService, { policy })
   apply(ctx)
   return ctx
 }
 
 async function executeInitialize(ctx: Context, root: string) {
-  return ctx.tools.execute({
-    callId: ToolCallId('novel-init'),
-    name: 'novel_apply_change',
-    arguments: initialize,
+  const batch = await ctx.tools.execute({
+    calls: [{
+      type: 'tool-call' as const,
+      id: ToolCallId('novel-init'),
+      name: 'novel_apply_change',
+      arguments: JSON.stringify(initialize),
+    }],
     agent: fakeAgent(root),
     signal: new AbortController().signal,
   })
+  return batch.results[0]!.result
 }
 
 describe('AI novel native approval integration', () => {
@@ -59,7 +73,7 @@ describe('AI novel native approval integration', () => {
     const root = await makeTestWorkspace('approved-')
     const ctx = await setup()
     let answers = 0
-    ctx.on('approval/request', () => {
+    ctx.on('approval/request' as never, () => {
       answers += 1
       return Promise.resolve<ApprovalOutcome>('allowed-once')
     })
@@ -81,7 +95,7 @@ describe('AI novel native approval integration', () => {
   ] as const)('leaves disk unchanged when approval is %s', async (_label, outcome) => {
     const root = await makeTestWorkspace(`${outcome}-`)
     const ctx = await setup()
-    ctx.on('approval/request', () => Promise.resolve<ApprovalOutcome>(outcome))
+    ctx.on('approval/request' as never, () => Promise.resolve<ApprovalOutcome>(outcome))
 
     const result = await executeInitialize(ctx, root)
 
@@ -101,7 +115,7 @@ describe('AI novel native approval integration', () => {
     const root = await makeTestWorkspace('never-')
     const ctx = await setup('never')
     let consulted = false
-    ctx.on('approval/request', () => {
+    ctx.on('approval/request' as never, () => {
       consulted = true
       return Promise.resolve<ApprovalOutcome>('allowed-once')
     })
@@ -119,18 +133,21 @@ describe('AI novel native approval integration', () => {
     const ctx = await setup()
     const entered = Promise.withResolvers<void>()
     const release = Promise.withResolvers<ApprovalOutcome>()
-    ctx.on('approval/request', () => {
+    ctx.on('approval/request' as never, () => {
       entered.resolve()
       return release.promise
     })
     const filename = join(root, 'chapters', '0001.md')
     const pending = ctx.tools.execute({
-      callId: ToolCallId('novel-race'),
-      name: 'novel_apply_change',
-      arguments: {
+      calls: [{
+        type: 'tool-call' as const,
+        id: ToolCallId('novel-race'),
+        name: 'novel_apply_change',
+        arguments: JSON.stringify({
         kind: 'replace', targetKind: 'chapter-draft', chapter: 1,
         baseRevision: 'absent', replacement: '模型提案\n', summary: '写入第一章',
-      },
+        }),
+      }],
       agent: fakeAgent(root),
       signal: new AbortController().signal,
     })
@@ -141,7 +158,7 @@ describe('AI novel native approval integration', () => {
     release.resolve('allowed-once')
     const result = await pending
 
-    expect(result).toMatchObject({ isError: true, error: { info: { code: 'STALE_REVISION' } } })
+    expect(result.results[0]!.result).toMatchObject({ isError: true, error: { info: { code: 'STALE_REVISION' } } })
     await expect(readFile(filename, 'utf8')).resolves.toBe('审批期间的外部修改\n')
   })
 })

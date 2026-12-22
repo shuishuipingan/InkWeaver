@@ -3,7 +3,8 @@
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import type { ConnectionFetchRoute, ConnectionRpcHandler } from '@deepseek-ai/dsh-client-connection'
+import type { ConnectionFetchRoute, ConnectionRpcHandler, ConnectionRpcHandlerResult, PeerScope } from '@deepseek-ai/dsh-client-connection'
+type NovelRpcHandler = (endpoint: string, payload: unknown, signal: AbortSignal, peer?: PeerScope) => Promise<ConnectionRpcHandlerResult>
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
 import type {} from '@deepseek-ai/dsh-settings'
 import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
@@ -259,7 +260,7 @@ function assetRequest(value: unknown): { readonly workspaceId: WorkspaceId; read
 export function createPresetSetupRpcHandler(
   installer: PresetInstaller,
   reportFailure: (error: unknown) => void = () => {},
-): ConnectionRpcHandler {
+): NovelRpcHandler {
   return async (endpoint, payload, signal) => {
     if (!isEmptyObject(payload)) return badRequest('Preset setup payload must be an empty object')
     try {
@@ -290,19 +291,19 @@ export function createAiNovelRpcHandler(
   installer: PresetInstaller,
   workspaces: NovelWorkspaceRegistry,
   reportFailure: (error: unknown) => void = () => {},
-): ConnectionRpcHandler {
+): NovelRpcHandler {
   const setup = createPresetSetupRpcHandler(installer, reportFailure)
   const command = createAiNovelCommandRpcHandler(workspaces, reportFailure)
-  return async (endpoint, payload, signal) => {
+  return async (endpoint, payload, signal, peer) => {
     if (endpoint === 'preset/status' || endpoint === 'preset/install') {
-      return setup(endpoint, payload, signal)
+      return setup(endpoint, payload, signal, peer)
     }
     if (endpoint === 'workspace/initialize' || endpoint === 'workspace/state/read' || endpoint === 'state/read' || endpoint === 'chapter/context' || endpoint === 'proposal/list' || endpoint === 'command/preview'
       || endpoint === 'command/commit' || endpoint === 'task/read'
       || endpoint === 'proposal/apply' || endpoint === 'proposal/retry'
       || endpoint === 'proposal/discard' || endpoint === 'proposal/regenerate'
       || endpoint === 'workspace/reattach' || endpoint === 'workspace/clone') {
-      return command(endpoint, payload, signal)
+      return command(endpoint, payload, signal, peer!)
     }
     if (endpoint !== 'context/read' && endpoint !== 'asset/read') {
       return badRequest(`Unknown AI novel endpoint: ${endpoint}`)
@@ -344,7 +345,7 @@ export function createAiNovelRpcHandler(
 
 /** Host RPC lifecycle that drains active loopback commands before HMR unregisters the channel. */
 export interface NovelHostRpcLifecycle {
-  readonly handler: ConnectionRpcHandler
+  readonly handler: NovelRpcHandler
   dispose(): Promise<void>
 }
 
@@ -354,13 +355,13 @@ export interface NovelHostRpcLifecycle {
  * Command handlers dispose their own SQLite stores before they settle, so draining this wrapper
  * releases a held exclusive database lock before Cordis unregisters the HMR-replaced channel.
  */
-export function createAiNovelHostRpcLifecycle(handler: ConnectionRpcHandler): NovelHostRpcLifecycle {
+export function createAiNovelHostRpcLifecycle(handler: NovelRpcHandler): NovelHostRpcLifecycle {
   let closing = false
   const inFlight = new Set<Promise<unknown>>()
   let disposal: Promise<void> | undefined
-  const guarded: ConnectionRpcHandler = (endpoint, payload, signal) => {
+  const guarded: NovelRpcHandler = (endpoint, payload, signal, peer) => {
     if (closing) return Promise.resolve(internalFailure('AI novel Host is reloading'))
-    const invocation = Promise.resolve().then(() => handler(endpoint, payload, signal))
+    const invocation = Promise.resolve().then(() => handler(endpoint, payload, signal, peer))
     inFlight.add(invocation)
     return invocation.finally(() => { inFlight.delete(invocation) })
   }
@@ -387,7 +388,15 @@ export function apply(ctx: Context, config: Config): void {
   const presetRoot = config.presetRoot ?? dshHomePath('.agent-presets')
   const installer = createBundledPresetInstaller(templateRoot(), presetRoot)
   ctx.inject(['settings'], settingsCtx => {
-    settingsCtx.settings.register(INKWEAVER_SETTINGS_NAMESPACE, z.object({}))
+    const settings = settingsCtx.settings as unknown as {
+      configure?: (presentation: { auto?: boolean }) => () => void
+      register?: (namespace: string, schema: unknown) => unknown
+    }
+    if (typeof settings.configure === 'function') {
+      settingsCtx.effect(() => settings.configure!({ auto: false }), 'inkweaver: settings presentation')
+    } else if (typeof settings.register === 'function') {
+      settings.register(INKWEAVER_SETTINGS_NAMESPACE, z.object({}))
+    }
   })
   // DSH 0.1.5 reserves the shared `/api` interceptor for its official
   // `api-gateway`. Register exact Fetch routes instead: they are dispatched by

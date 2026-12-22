@@ -1,6 +1,7 @@
 /** Selection, Preset, approval, and completed-tool observation for the novel workbench. */
 
-import type { SessionId, WorkspaceId } from '@deepseek-ai/dsh-client-runtime/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { Revision } from '../types.ts'
 import {
   AI_NOVEL_PRESET_ID,

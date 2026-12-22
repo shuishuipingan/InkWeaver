@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
@@ -11,7 +12,7 @@ import { SessionId } from '@deepseek-ai/dsh-session'
 import { isJsonValue } from '@deepseek-ai/dsh-util-values'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime, { defineTool } from '@deepseek-ai/dsh-tools'
-import type {} from '@deepseek-ai/dsh-agent-presets'
+import * as ToolRegistryNative from '@deepseek-ai/dsh-tool-registry-native'
 import { describe, expect, it } from 'vitest'
 import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { createNovelV2ToolDefinitions } from '../src/agent.ts'
@@ -25,7 +26,6 @@ import { makeTestWorkspace } from './test-workspace.ts'
 const signal = new AbortController().signal
 const WORKSPACE_ID = WorkspaceId('123e4567-e89b-42d3-a456-426614174201')
 const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const PRESET_ROOT = join(PLUGIN_ROOT, 'presets')
 const initialization: NovelStoreInitializeRequest = {
   workspaceId: WORKSPACE_ID,
   title: '潮汐来信',
@@ -61,42 +61,85 @@ function execution(args: unknown, root: string, callId = 'call-001'): never {
 
 async function executeV2ReadThroughToolRuntime(root: string): Promise<unknown> {
   const ctx = new Context()
+  ctx.provide('sessionProjections' as never, {
+    register: () => Promise.resolve({
+      dispose: () => undefined,
+      stateOf: () => ({ turnOpen: true }),
+      read: () => null,
+      drive: () => undefined,
+    }),
+  } as never)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(ToolRegistryNative)
   await ctx.plugin(AgentRegistry)
   ctx.provide('workspaceRegistry' as never, {
     resolveByPath: async (path: string) => path === root ? { id: WORKSPACE_ID, path: root } : undefined,
   } as never)
   await ctx.plugin(NovelAgentV2)
   try {
-    return await ctx.tools.execute({
-      callId: ToolCallId('novel-read-json-boundary'),
-      name: 'novel_read',
-      arguments: { kind: 'state' },
+    const batch = await ctx.tools.execute({
+      calls: [{
+        type: 'tool-call' as const,
+        id: ToolCallId('novel-read-json-boundary'),
+        name: 'novel_read',
+        arguments: JSON.stringify({ kind: 'state' }),
+      }],
       signal,
       agent: { ctx, session: { header: { cwd: root } } } as never,
     })
+    return batch.results[0]!.result
   } finally {
     await ctx.fiber.dispose()
   }
 }
 
 /** Build a real preset recompose path, including one unrelated inherited Host tool. */
-async function createV1ToV2RecomposeHarness(root: string): Promise<{ readonly ctx: Context; readonly agent: NonNullable<ReturnType<Context['agents']['roots']>[number]> }> {
+async function createV1ToV2RecomposeHarness(root: string): Promise<{ readonly ctx: Context; readonly agent: NonNullable<ReturnType<Context['agents']['list']>[number]> }> {
   // dsh-agent-presets@0.1.5-rc.1 validates package rows relative to the
   // Loader composition base. Keep this temporary composition beside the
   // installed package dependencies; the novel workspace remains isolated.
-  const configPath = join(PLUGIN_ROOT, `.runtime-v2-recompose-${Date.now()}.cordis.yml`)
+  const compositionStamp = Date.now()
+  const sessionRoot = await mkdtemp(join(tmpdir(), 'v2-recompose-sessions-'))
+  const configPath = join(PLUGIN_ROOT, `.runtime-v2-recompose-${compositionStamp}.cordis.yml`)
+  // DSH 0.3.x composition: persisted session stack, native tool registry root,
+  // preset registry, and an inline inkweaver preset whose loader rows mirror the
+  // shipped agent composition without the host-realm instruction loader.
   await writeFile(configPath, [
     "- id: llm\n  name: '@deepseek-ai/dsh-llm'",
-    "- id: sessions\n  name: '@deepseek-ai/dsh-session'",
+    `- id: session-persistence\n  name: '@deepseek-ai/dsh-session-persistence-jsonl'\n  config:\n    root: '${sessionRoot.replace(/\\/g, '/')}'`,
+    "- id: session-data\n  name: '@deepseek-ai/dsh-session-data-persisted'",
     "- id: session-projection\n  name: '@deepseek-ai/dsh-session-projection'",
+    "- id: sessions\n  name: '@deepseek-ai/dsh-session-store'",
     "- id: system-prompt\n  name: '@deepseek-ai/dsh-system-prompt'\n  config:\n    personaPrefix: ''",
     "- id: tools\n  name: '@deepseek-ai/dsh-tools'",
+    "- id: tool-registry-native\n  name: '@deepseek-ai/dsh-tool-registry-native'",
     "- id: approval\n  name: '@deepseek-ai/dsh-user-approval'\n  config:\n    policy: ask",
     "- id: agents\n  name: '@deepseek-ai/dsh-agent'",
-    "- id: agent-loop\n  name: '@deepseek-ai/dsh-agent-loop'\n  config:\n    agents: []",
-    `- id: presets\n  name: '@deepseek-ai/dsh-agent-presets'\n  config:\n    default: inkweaver\n    roots:\n      - path: ${JSON.stringify(PRESET_ROOT)}\n        trust: user\n    includeShippedRoot: false\n    includeUserRoot: false`,
+    "- id: agent-loop\n  name: '@deepseek-ai/dsh-agent-loop'",
+    "- id: presets\n  name: '@deepseek-ai/dsh-agent-preset-registry'\n  config:\n    default: inkweaver",
+    [
+      "- id: inkweaver-preset",
+      "  name: '@deepseek-ai/dsh-agent-preset'",
+      '  config:',
+      '    id: inkweaver',
+      '    name: 织墨',
+      "    description: 织墨的审批式小说工作流：读取本地项目，以单文件差异提交修改，并由作者确认后保存。",
+      '    plugins:',
+      "      - id: persona\n        name: '@deepseek-ai/dsh-persona'\n        config:\n          prefix: \"You are 织墨, a collaborative fiction-writing agent working in the session's working directory.\"",
+      "      - id: novel-agent\n        name: '@shuishuipingan/inkweaver-dsh/agent'",
+    ].join('\n'),
+    [
+      "- id: inkweaver-v2-preset",
+      "  name: '@deepseek-ai/dsh-agent-preset'",
+      '  config:',
+      '    id: inkweaver-v2',
+      '    name: 织墨 V2',
+      "    description: 织墨 V2 的提案式创作工作流：模型建议先进入审核队列，只有作者应用后才改变项目。",
+      '    plugins:',
+      "      - id: persona\n        name: '@deepseek-ai/dsh-persona'\n        config:\n          prefix: \"You are 织墨 V2, a collaborative fiction-writing agent working in the session's working directory.\"",
+      "      - id: novel-agent\n        name: '@shuishuipingan/inkweaver-dsh/agent-v2'",
+    ].join('\n'),
     '',
   ].join('\n\n'), 'utf8')
   const ctx = new Context()
@@ -123,7 +166,7 @@ async function createV1ToV2RecomposeHarness(root: string): Promise<{ readonly ct
     agentOptions: { provider: 'qualification', model: 'qualification' },
     setup: async agentCtx => void await ctx.agentPresets.mount(agentCtx, 'inkweaver'),
   })
-  const agent = ctx.agents.roots()[0]
+  const agent = ctx.agents.list()[0]
   if (agent === undefined) {
     await ctx.fiber.dispose()
     throw new Error('V1-to-V2 preset harness did not create an agent')
@@ -138,7 +181,7 @@ describe('AI novel V2 agent tools', () => {
     const root = await makeTestWorkspace('v2-agent-preset-recompose-')
     const { ctx, agent } = await createV1ToV2RecomposeHarness(root)
     try {
-      const visible = ctx.tools.schemas(agent).map(tool => tool.name)
+      const visible = ctx.tools.getAll(agent).map(tool => tool.name)
       const assembly = await ctx.systemPrompt.assemble({ agent, scope: agent })
 
       expect(visible).toHaveLength(2)
@@ -412,7 +455,7 @@ describe('AI novel V2 agent tools', () => {
     const command = createAiNovelCommandRpcHandler({
       get: () => ({ path: root }),
     }, () => {})
-    const proposalList = await command('proposal/list', { workspaceId: WORKSPACE_ID }, signal)
+    const proposalList = await command('proposal/list', { workspaceId: WORKSPACE_ID }, signal, { workspaceId: WORKSPACE_ID } as never)
     expect(proposalList).toMatchObject({ ok: true, value: { proposals: [{ proposalId: source.proposal.proposalId }] } })
     if (!proposalList.ok) throw new Error('proposal/list did not return a successful result')
     const proposalListValue = proposalList.value as NovelProposalListResult

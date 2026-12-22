@@ -180,10 +180,7 @@ function successfulAuthoringReads(options, callIds) {
   const outcomes = new Map()
   for (const message of options.messages ?? []) {
     if (message?.source?.kind !== 'tool' || !callIds.includes(message.source.callId)) continue
-    const block = message.content?.[0]
-    if (block?.type === 'tool-result' && block.toolCallId === message.source.callId) {
-      outcomes.set(message.source.callId, block.isError === false)
-    }
+    outcomes.set(message.source.callId, message.isError === false)
   }
   return callIds.every(callId => outcomes.get(callId) === true)
 }

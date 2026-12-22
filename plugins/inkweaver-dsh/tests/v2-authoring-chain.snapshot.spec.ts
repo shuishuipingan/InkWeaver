@@ -190,7 +190,7 @@ async function initializeWorkspace(workspace: string): Promise<void> {
     title: 'fixture-project-title', language: 'zh-CN', genre: 'fixture-genre', plannedChapters: 2,
     targetWordsPerChapter: 2_000, creativeStrategy: 'consistency-first', structureMode: 'three-act',
     narrativePov: 'third-limited', globalGuidance: 'fixture-project-guidance-initial',
-  }, signal)).resolves.toMatchObject({ ok: true, value: { globalRevision: 0 } })
+  }, signal, { workspaceId: WORKSPACE_ID } as never)).resolves.toMatchObject({ ok: true, value: { globalRevision: 0 } })
 }
 
 async function createPublicChain(workspace: string, forceReadError = false): Promise<PublicChain> {
@@ -199,7 +199,7 @@ async function createPublicChain(workspace: string, forceReadError = false): Pro
   const pending: { stage: FixtureStage | undefined; lines: readonly DriverLine[] | undefined } = { stage: undefined, lines: undefined }
   const callHost = async (endpoint: string, payload: Record<string, unknown>, requestSignal: AbortSignal): Promise<unknown> => {
       endpoints.push(endpoint)
-      const result = await handler(endpoint, payload, requestSignal)
+      const result = await handler(endpoint, payload, requestSignal, { workspaceId: WORKSPACE_ID } as never)
       if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`)
       return result.value
   }
@@ -359,7 +359,7 @@ describe('V2 staged authoring chain keyless qualification', () => {
     chain.dispose()
 
     const finalRead = await createAiNovelCommandRpcHandler({ get: workspaceId => workspaceId === WORKSPACE_ID ? { path: workspace } : undefined })(
-      'workspace/state/read', { workspaceId: WORKSPACE_ID }, signal,
+      'workspace/state/read', { workspaceId: WORKSPACE_ID }, signal, { workspaceId: WORKSPACE_ID } as never,
     )
     expect(finalRead).toMatchObject({ ok: true, value: { status: 'ready' } })
     if (!finalRead.ok || !isReadyWorkspaceState(finalRead.value)) throw new Error('expected a final ready V2 workspace state')

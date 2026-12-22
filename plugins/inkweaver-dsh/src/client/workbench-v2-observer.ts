@@ -1,6 +1,7 @@
 /** Bind the V2 workbench to the Harness selection without exposing Workspace paths. */
 
-import type { SessionId, WorkspaceId } from '@deepseek-ai/dsh-client-runtime/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { NovelV2WorkbenchController } from './workbench-v2.ts'
 import { AI_NOVEL_PRESET_ID } from './workbench-store.ts'
 

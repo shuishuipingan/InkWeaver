@@ -2,7 +2,22 @@
 
 import { useEffect, useRef, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { IconChevronLeftOutline14, IconListPenOutline16 } from '@deepseek-ai/dsh-client-ui-primitives'
+function InkWeaverTriggerIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.5 3.5h7M2.5 7.5h5M2.5 11.5h4" />
+      <path d="M9.5 12.2l4.2-4.2 1.1 1.1-4.2 4.2-1.6.5.5-1.6z" />
+    </svg>
+  )
+}
+
+function InkWeaverBackIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8.8 3.2L5 7l3.8 3.8" />
+    </svg>
+  )
+}
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
@@ -153,7 +168,7 @@ export function NovelWorkbenchTrigger({
       aria-expanded={drawerOpen}
       onClick={open}
     >
-      <IconListPenOutline16 />
+      <InkWeaverTriggerIcon />
       {wide ? <span>小说工作台</span> : undefined}
     </button>
   )
@@ -295,7 +310,7 @@ export function NovelWorkbenchOverlay({
               />
             : <NovelWorkbenchBody
                 state={v1State}
-                backIcon={<IconChevronLeftOutline14 />}
+                backIcon={<InkWeaverBackIcon />}
                 refresh={() => { void workbenchController.refresh() }}
                 selectChapter={chapter => { void workbenchController.selectChapter(chapter) }}
                 updateInitialization={patch => { workbenchController.updateInitialization(patch) }}

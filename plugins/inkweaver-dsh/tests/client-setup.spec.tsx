@@ -58,17 +58,38 @@ async function loadSlotRegistry(): Promise<new (ctx: Context) => {
   }>
 }> {
   if (cachedSlotRegistry !== undefined) return cachedSlotRegistry
-  let handoff: { factory(require: (specifier: string) => unknown): Record<string, unknown> } | undefined
-  ;(window as unknown as { __ModuleLoader__: { load(value: typeof handoff): void } }).__ModuleLoader__ = {
-    load: value => { handoff = value },
+  const { readFileSync } = await import('node:fs')
+  const { dirname, join } = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const { runInNewContext } = await import('node:vm')
+  const packagesDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'node_modules')
+  const loadClientBundle = (packageName: string): { factory(require: (specifier: string) => unknown): Record<string, unknown> } => {
+    let handoff: { factory(require: (specifier: string) => unknown): Record<string, unknown> } | undefined
+    const source = readFileSync(join(packagesDir, ...packageName.split('/'), 'lib', 'client.js'), 'utf8')
+    runInNewContext(source, {
+      window: { __ModuleLoader__: { load: (value: typeof handoff) => { handoff = value } } },
+      queueMicrotask,
+      setTimeout,
+      clearTimeout,
+      clearInterval,
+      console,
+    })
+    if (handoff === undefined) throw new Error('Client bundle ' + packageName + ' did not register')
+    return handoff
   }
-  await import('@deepseek-ai/dsh-client-runtime/client')
-  if (handoff === undefined) throw new Error('Client runtime bundle did not register')
+  const slotsClient = loadClientBundle('@deepseek-ai/dsh-client-ui-slots').factory(() => {
+    throw new Error('The ui-slots client bundle must not require external modules')
+  })
+  const renderer = loadClientBundle('@deepseek-ai/dsh-client-ui-renderer')
   const modules = new Map<string, unknown>([
+    ['react', await import('react')],
+    ['react/jsx-runtime', await import('react/jsx-runtime')],
+    ['react-dom', await import('react-dom')],
+    ['react-dom/client', await import('react-dom/client')],
     ['@deepseek-ai/cordis', await import('@deepseek-ai/cordis')],
-    ['@deepseek-ai/dsh-client-ui-slots', await import('@deepseek-ai/dsh-client-ui-slots')],
+    ['@deepseek-ai/dsh-client-ui-slots/client', slotsClient],
   ])
-  const runtime = handoff.factory(specifier => {
+  const runtime = renderer.factory(specifier => {
     if (!modules.has(specifier)) throw new Error(`Unexpected client runtime external: ${specifier}`)
     return modules.get(specifier)
   })
@@ -238,7 +259,7 @@ describe('preset setup browser integration', () => {
     expect(inject).toEqual(['slots', 'connection', 'sessions', 'workspaces', 'layout'])
     expect(entries.find(entry => entry.options.name === 'sidebar.footer.action')?.options.id).toBe('inkweaver-workbench')
     expect(entries.find(entry => entry.options.name === 'shell.overlay')?.options.id).toBe('inkweaver-workbench')
-    expect(entries.find(entry => entry.options.name === 'settings.plugin.item')?.options.id).toBe('inkweaver')
+    expect(entries.find(entry => entry.options.name === 'settings.section')?.options.id).toBe('inkweaver')
     await fiber.dispose()
     expect(entries).toHaveLength(0)
   })
@@ -554,7 +575,7 @@ describe('preset setup browser integration', () => {
       children: {
         'sidebar.footer.action': { kind: 'list', scope: 'root' },
         'shell.overlay': { kind: 'list', scope: 'root' },
-        'settings.plugin.item': { kind: 'list', scope: 'root' },
+        'settings.section': { kind: 'list', scope: 'root' },
       },
     } as never, () => null)
     provideNovelContextSources(ctx, true)
@@ -569,7 +590,7 @@ describe('preset setup browser integration', () => {
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
 
-    const entry = slots.entries('settings.plugin.item')[0]!
+    const entry = slots.entries('settings.section')[0]!
     const overlayEntry = slots.entries('shell.overlay')[0]!
     const Card = entry.component as ComponentType<Record<string, unknown>>
     const Overlay = overlayEntry.component as ComponentType<Record<string, unknown>>
@@ -617,14 +638,14 @@ describe('preset setup browser integration', () => {
     })
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
     expect(document.activeElement).toBe(open)
-    expect(slots.entries('settings.plugin.item').map(item => item.options.id)).toEqual(['inkweaver'])
+    expect(slots.entries('settings.section').map(item => item.options.id)).toEqual(['inkweaver'])
     expect(call.mock.calls.some(args => args[1] === 'inkweaver/context/read')).toBe(true)
 
     await act(async () => {
       root.unmount()
       await fiber.dispose()
     })
-    expect(slots.entries('settings.plugin.item')).toHaveLength(0)
+    expect(slots.entries('settings.section')).toHaveLength(0)
     container.remove()
   })
 

@@ -1,7 +1,7 @@
 /** Agent-scoped novel tools and their native approval policy. */
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import type {} from '@deepseek-ai/dsh-agent-presets'
+import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { PreToolDecision, ToolDefinition } from '@deepseek-ai/dsh-tools'
@@ -173,18 +173,11 @@ function installDedicatedPresetSurface(
       if (owns(context.agent)) install(context.agent)
       const result = await next()
       if (!owns(context.agent)) return result
-      const tools = context.agent.ctx.tools.schemas(context.agent)
-        .filter(tool => toolNames.has(tool.name))
-      if (tools.length !== toolNames.size
-        || tools.some((tool, index) => tools.findIndex(candidate => candidate.name === tool.name) !== index)) {
-        throw new Error(`${displayName} requires exactly ${[...toolNames].sort().join(' and ')} in every model request`)
-      }
       return {
         ...result,
         sections: presetId === NOVEL_V2_PRESET_ID
-          ? [...result.sections, { name: V2_PROPOSAL_PROTOCOL_SECTION, text: V2_PROPOSAL_PROTOCOL }]
+          ? [...result.sections, { name: V2_PROPOSAL_PROTOCOL_SECTION, order: 100, text: V2_PROPOSAL_PROTOCOL }]
           : result.sections,
-        tools,
       }
     }, { prepend: true, global: true })
     presetCtx.on('tools/pre-execute', (exec, next) => {

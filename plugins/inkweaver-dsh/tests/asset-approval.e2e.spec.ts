@@ -61,9 +61,8 @@ describe('asset mutation native approval outcomes', () => {
       const result = run.events.find(event =>
         event.type === 'tool/result' && event.data.message.source.callId === 'rejected-init')
       if (result?.type !== 'tool/result') throw new Error('rejected tool result was not logged')
-      const block = result.data.message.content[0]
-      expect(block?.type === 'tool-result' ? block.isError : false).toBe(true)
-      expect(block?.type === 'tool-result' ? block.content : []).toContainEqual({
+      expect(result.data.message.isError ?? false).toBe(true)
+      expect(result.data.message.content).toContainEqual({
         type: 'text', text: 'Error: the user rejected tool "novel_apply_change"',
       })
       await expect(readFile(join(run.workspace, '.ai-novel', 'project.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
