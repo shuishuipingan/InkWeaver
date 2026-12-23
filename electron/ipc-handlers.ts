@@ -19,6 +19,7 @@ import { registerExternalFileGrantController } from './controllers/external-file
 import { registerAppDataController } from './controllers/app-data-controller'
 import { registerSkinController } from './controllers/skin-controller'
 import { registerWritingStatsController } from './controllers/writing-stats-controller'
+import { registerMCPServerHandlers } from './mcp-server/service'
 import { skinService } from './services/skin-service'
 import { safeConsole } from './utils/safe-console'
 
@@ -57,6 +58,7 @@ export function registerIPCHandlers() {
   registerImportController()
   registerLocalEmbeddingController()
   registerWritingStatsController()
+  registerMCPServerHandlers()
 
   runtimeLogger.info('ipc', `所有 Controller 已注册完成 | 全局工作区: ${VELA_HOME}`)
 }

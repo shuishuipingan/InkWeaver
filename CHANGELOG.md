@@ -2,6 +2,52 @@
 
 本文件按用户可见行为记录变更。桌面版本不发布 npm；DSH 插件 `@shuishuipingan/inkweaver-dsh` 自 `1.3.0` 起发布到公共 npm（适配 DSH `^0.3.0-rc.3`），此前的 `1.2.0` 仅以 GitHub Release tarball 分发。`1.2.0` 已从同一源码 commit 完成工程验收、三平台资产回读和正式 Release；`1.1.0` 的历史 Release 收据保留在 `docs/upgrade/`，不与 1.3.0 混用。
 
+## 1.5.2 — 2026-12-23
+
+### 新增功能
+
+- **内置 MCP 服务器（全面开放外部 Agent 操控）**：新增仅绑定本机回环地址 `127.0.0.1`（默认端口 `38421`）的零外部依赖 MCP 服务器，支持 Streamable HTTP（`POST/GET/DELETE /mcp`）、Legacy SSE（`/sse` + `/messages`）与独立 stdio 桥接器（`scripts/inkweaver-mcp.mjs`，安装包内路径 `resources/mcp/inkweaver-mcp.mjs`）。暴露 **122 个工具**、**10 个 Resources/Templates** 与 **3 个 Prompts**，完整覆盖：
+  - 应用与项目生命周期（列表、打开、创建、关闭、删除、清理失效记录、总览、主台账修改、清空生成数据）；
+  - 章节蓝图（查询、局部合并更新、批量提交、范围原子提交、作者备注、删除、清空、角色同步任务）；
+  - 角色卡与结构化名册（查询、新增/修改、动态状态更新、重命名传播、角色提取候选）；
+  - 章节草稿与正文（创建、全文覆盖、**精准局部替换 `inkweaver_edit_draft_text`**、状态更新、删除、原子定稿发布、中断重试、已定稿安全删除、定稿批量导入、全文检索与定稿序列）；
+  - 审稿与修订（创建、查看、润色/审稿修订、合并、丢弃）；
+  - 伏笔与叙事线索、连续性文档与投影、章节交接卡、规划素材、知情边界、一致性豁免、全书方向调整、文风历史、角色状态摘要与后处理状态；
+  - 项目快照备份/校验/预览恢复/清理、知识库（统计、列表、检索、导入文本、删除、清空、无向量计数）；
+  - 项目内安全文件读写删（严格限制在项目根目录内，禁止覆写或删除 `.vela/vela.db` 与 `.vela/snapshots`）；
+  - 软件内置 AI 助手会话管理、全局配置与默认模型切换（自动剥离 MCP 访问令牌，模型 API Key 自动脱敏为 `***`）、全局提示词、用户自定义技能、写作统计与目标、全书导出（Markdown/TXT/JSON）、LLM 调用统计以及桌面端界面与窗口操控（`inkweaver_ui_control`）。
+- **实时界面同步**：外部 Agent 修改小说内容或切换项目后，桌面端编辑器、角色列表、草稿列表和文件树自动实时刷新。
+- **「设置 → MCP 服务器」管理与引导页**：展示实时运行状态与活跃会话数、启停/重启/端口设置、Bearer Token 显示/复制/重新生成、**3 步快速接入引导**、**一键复制中英双语 Agent 提示词**（自动填入实时地址、令牌、桥接命令与当前打开作品）、Claude Desktop / Cursor / Streamable HTTP / curl 配置片段以及最近调用活动日志。
+
+### 安全与兼容性
+
+- MCP 服务默认强制 Bearer Token 鉴权（`timingSafeEqual` 校验），并严格校验 loopback Host/Origin 防止 DNS Rebinding 与跨站攻击；`GET /health` 不暴露任何令牌。
+- 危险操作（删除项目、删除已定稿章节、清空蓝图/数据/知识库/会话、删除项目文件、实际恢复快照）均要求显式传入 `confirm: true`。
+
+### 发布
+
+- 保持 Windows、macOS、Linux x64 同提交发布，包未签名。资产共 13 项：inkweaver-setup-1.5.2.exe 及其 blockmap、latest.yml、inkweaver-mac-arm64-1.5.2-installer.dmg、inkweaver-mac-x64-1.5.2-installer.dmg、inkweaver-linux-x64-1.5.2.AppImage、inkweaver-linux-x64-1.5.2.deb、inkweaver-linux-x64-1.5.2.rpm 及各自 SHA-256。
+- Linux 资产仅以 x64 构建，资格覆盖 Ubuntu 22.04、Debian 13 与 Fedora 44；包以 glibc 2.35 基线构建并检查最高 glibc 符号版本不高于 2.35，AppImage 需支持 --appimage-extract-and-run 提取运行模式。
+
+## 1.5.2 — 2026-12-23 (English)
+
+### Added
+
+- **Built-in MCP Server for full external-agent control**: Added a zero-dependency loopback-only (`127.0.0.1`, default port `38421`) MCP server supporting Streamable HTTP (`POST/GET/DELETE /mcp`), legacy SSE (`/sse` + `/messages`), and a standalone stdio bridge (`scripts/inkweaver-mcp.mjs`, bundled at `resources/mcp/inkweaver-mcp.mjs`). Exposes **122 tools**, **10 resources/templates**, and **3 prompts** covering projects, blueprints, characters & rosters, drafts & surgical text edits (`inkweaver_edit_draft_text`), atomic finalization, reviews & revisions, narrative threads, continuity, handoffs, planning materials, knowledge events, exemptions, story direction, style history, snapshots, knowledge base, confined project filesystem operations, built-in assistant conversations, redacted global/model settings, prompts, user skills, writing stats, exports, and live desktop UI control (`inkweaver_ui_control`).
+- **Live UI synchronization**: Edits and project switches performed by external agents immediately refresh open tabs, lists, and the file tree in the desktop app.
+- **Settings → MCP Server panel & onboarding guide**: Displays live status and session count, start/stop/restart/port controls, Bearer token reveal/copy/regenerate, a 3-step quick start guide, a one-click bilingual Agent onboarding prompt pre-filled with live connection details and the active novel, Claude Desktop / Cursor / Streamable HTTP / curl snippets, and recent MCP call activity.
+
+### Security
+
+- Loopback-only Host/Origin validation with timing-safe Bearer Token authentication by default; `GET /health` never leaks tokens.
+- Global config and model listing tools strictly strip MCP tokens and redact API keys as `***`.
+- Destructive operations require explicit `confirm: true`.
+
+### Release
+
+- Windows, macOS and Linux x64 same-commit releases continue; packages are unsigned. Thirteen assets: inkweaver-setup-1.5.2.exe with its blockmap, latest.yml, inkweaver-mac-arm64-1.5.2-installer.dmg, inkweaver-mac-x64-1.5.2-installer.dmg, inkweaver-linux-x64-1.5.2.AppImage, inkweaver-linux-x64-1.5.2.deb, inkweaver-linux-x64-1.5.2.rpm, plus their SHA-256 files.
+- Linux assets are x64 only; qualification covers Ubuntu 22.04, Debian 13 and Fedora 44, built against the glibc 2.35 baseline with a check that the highest required glibc symbol version is not above 2.35, and the AppImage retains the --appimage-extract-and-run extraction mode.
+
 ## 1.5.1 — 2026-12-22
 
 ### 问题修复

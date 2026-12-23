@@ -3,9 +3,11 @@ import {
   X, Plus, Trash2, Check, Save, Globe, Cpu, Database,
   Type, Settings2, Zap, Eye, EyeOff, ChevronDown, MessageSquare,
   Info, Palette, ExternalLink, RefreshCw, RotateCcw,
+  Plug,
 } from 'lucide-react'
 import PromptSettings from './PromptSettings'
 import AppearanceSettings from './AppearanceSettings'
+import MCPServerSettings from './MCPServerSettings'
 import { useLLMStore } from '../../stores/llm-store'
 import { useThemeStore, FONT_OPTIONS, type FontId } from '../../stores/theme-store'
 import type {
@@ -60,6 +62,7 @@ export const SETTINGS_SECTIONS: SectionItem[] = [
   { id: 'proxy', label: '网络代理', labelEn: 'Network proxy', icon: <Globe size={16} />, description: '配置 HTTP / SOCKS5 代理，用于访问受限 API', descriptionEn: 'HTTP / SOCKS5 proxy for restricted APIs' },
   { id: 'editor', label: '编辑器', labelEn: 'Editor', icon: <Type size={16} />, description: '字体大小、自动保存等编辑器偏好设置', descriptionEn: 'Fonts and other editor preferences' },
   { id: 'prompts', label: '提示词模板', labelEn: 'Prompt templates', icon: <MessageSquare size={16} />, description: '自定义 AI 创作各环节使用的提示词模板', descriptionEn: 'Customize guidance for each AI writing stage' },
+  { id: 'mcp', label: 'MCP 服务器', labelEn: 'MCP server', icon: <Plug size={16} />, description: '让外部 Agent 通过 MCP 全面操控本软件', descriptionEn: 'Let external agents control InkWeaver via MCP' },
   { id: 'about', label: '关于', labelEn: 'About', icon: <Info size={16} />, description: '认识织墨及其本地优先创作方式', descriptionEn: 'Meet InkWeaver and its local-first writing approach' },
 ]
 
@@ -167,6 +170,7 @@ export default function SettingsModal({ open, onClose }: SettingsModalProps) {
               {section === 'proxy' && <ProxySection />}
               {section === 'editor' && <EditorSection />}
               {section === 'prompts' && <PromptSettings />}
+              {section === 'mcp' && <MCPServerSettings />}
               {section === 'about' && <AboutSection />}
             </ViewTransition>
           </div>

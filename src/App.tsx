@@ -25,6 +25,7 @@ import ImportNovelDialog from './components/dialogs/ImportNovelDialog'
 import ChapterCreationDialog from './components/dialogs/ChapterCreationDialog'
 import ExportDialog from './components/dialogs/ExportDialog'
 import SettingsModal from './components/settings/SettingsModal'
+import MCPServerSyncBridge from './components/mcp/MCPServerSyncBridge'
 import { ANIME_SKIN_URL } from './components/settings/AppearanceSettings'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ViewTransition } from './components/ui/ViewTransition'
@@ -388,6 +389,9 @@ export default function App() {
 
       {/* 统一通知容器（Toast / ActionToast 单一事实来源） */}
       <NotificationHost />
+
+      {/* 内置 MCP 服务器实时同步桥接 */}
+      <MCPServerSyncBridge />
 
     </AppSkinRoot>
   )

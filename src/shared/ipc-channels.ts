@@ -1,4 +1,12 @@
 import type { WritingStatsSnapshot } from './writing-stats'
+import type {
+  MCPActivityEntry,
+  MCPClientConfigSnippets,
+  MCPDataChangeEvent,
+  MCPServerSettings,
+  MCPServerStatus,
+  MCPUICommand,
+} from '../../electron/mcp-server/types'
 /**
  * IPC 频道定义 — 渲染进程与主进程的类型安全通信契约
  * 所有 IPC 调用都通过此文件定义频道名和参数/返回值类型
@@ -196,6 +204,8 @@ export interface GlobalConfig {
     host: string
     port: number
   }
+  /** 内置 MCP 服务器设置，让外部 Agent 可通过 MCP 全面操控本软件与小说内容。 */
+  mcpServer?: MCPServerSettings
 }
 
 export type AppErrorCode =
@@ -1352,9 +1362,34 @@ export interface MCPChannels {
   'mcp:get-config-path': { args: []; return: string }
 }
 
+// ===== 内置 MCP 服务器（供外部 Agent 操控本软件） =====
+export interface MCPServerChannels {
+  'mcp-server:get-status': { args: []; return: MCPServerStatus }
+  'mcp-server:get-settings': { args: []; return: MCPServerSettings }
+  'mcp-server:update-settings': {
+    args: [patch: Partial<MCPServerSettings>]
+    return: { success: boolean; settings?: MCPServerSettings; status?: MCPServerStatus; error?: string }
+  }
+  'mcp-server:start': { args: []; return: MCPServerStatus }
+  'mcp-server:stop': { args: []; return: MCPServerStatus }
+  'mcp-server:restart': { args: []; return: MCPServerStatus }
+  'mcp-server:regenerate-token': { args: []; return: { settings: MCPServerSettings; status: MCPServerStatus } }
+  'mcp-server:get-activity': { args: []; return: MCPActivityEntry[] }
+  'mcp-server:clear-activity': { args: []; return: { success: boolean } }
+  'mcp-server:get-client-config': { args: []; return: MCPClientConfigSnippets }
+}
+
+export interface MCPServerEvents {
+  'mcp-server:status-changed': MCPServerStatus
+  'mcp-server:data-changed': MCPDataChangeEvent
+  'mcp-server:activity': MCPActivityEntry
+  'mcp-server:project-opened': { projectPath: string; projectName: string }
+  'mcp-server:ui-command': MCPUICommand
+}
+
 // ===== 合并所有频道 =====
-export type AllInvokeChannels = WritingStatsChannels & WindowChannels & OfficialHomepageChannels & ModelProviderResourceChannels & ConfigChannels & UpdateChannels & SkinChannels & ProjectChannels & FileChannels & AppDataChannels & LLMChannels & DatabaseChannels & KnowledgeBaseChannels & ChapterLifecycleChannels & ImportChannels & MCPChannels
-export type AllEventChannels = LLMStreamEvents & UpdateStateEvents & WritingStatsEvents
+export type AllInvokeChannels = WritingStatsChannels & WindowChannels & OfficialHomepageChannels & ModelProviderResourceChannels & ConfigChannels & UpdateChannels & SkinChannels & ProjectChannels & FileChannels & AppDataChannels & LLMChannels & DatabaseChannels & KnowledgeBaseChannels & ChapterLifecycleChannels & ImportChannels & MCPChannels & MCPServerChannels
+export type AllEventChannels = LLMStreamEvents & UpdateStateEvents & WritingStatsEvents & MCPServerEvents
 
 /** 提取 invoke 频道名 */
 export type InvokeChannel = keyof AllInvokeChannels

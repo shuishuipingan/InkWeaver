@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { runtimeLogger, registerRuntimeLoggerIPC } from './services/runtime-logger'
 import { registerIPCHandlers } from './ipc-handlers'
 import { registerMCPHandlers } from './mcp/mcp-ipc-bridge'
+import { mcpServerService } from './mcp-server/service'
 import { mainT } from './i18n'
 import { registerUpdateController } from './controllers/update-controller'
 import { createElectronUpdaterBackend } from './services/electron-updater-adapter'
@@ -314,7 +315,9 @@ app.on('before-quit', (event) => {
   shutdownFlushStarted = true
   event.preventDefault()
   runtimeLogger.info('main', '应用退出', undefined, { operation: 'app.before-quit', outcome: 'started' })
-  void runtimeLogger.flush().finally(() => app.quit())
+  void mcpServerService.stop().catch(() => undefined).finally(() => {
+    void runtimeLogger.flush().finally(() => app.quit())
+  })
 })
 app.on('window-all-closed', () => {
   if (!applicationInstanceAccepted) return
@@ -380,6 +383,10 @@ app.whenReady().then(async () => {
   registerRuntimeLoggerIPC()
   registerIPCHandlers()
   registerMCPHandlers()
+  // 启动内置 MCP 服务器（失败不阻断桌面端正常使用）
+  void mcpServerService.startIfEnabled().catch((error: unknown) => {
+    runtimeLogger.warn('mcp-server', '内置 MCP 服务器自动启动失败，已降级继续启动应用', { error: String(error) })
+  })
   // 更新功能失败不能阻断作者进入应用；窗口先于更新运行时创建。
   const mainWindow = createWindow()
   if (releaseDesktopSmokeInvocation) {

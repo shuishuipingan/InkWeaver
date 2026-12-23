@@ -50,6 +50,10 @@
       {
         "from": "electron/security/darwin-safe-file-system",
         "to": "security/darwin-safe-file-system"
+      },
+      {
+        "from": "scripts/inkweaver-mcp.mjs",
+        "to": "mcp/inkweaver-mcp.mjs"
       }
     ]
   },
@@ -75,6 +79,10 @@
       {
         "from": "electron/security/windows-safe-file-system.ps1",
         "to": "security/windows-safe-file-system.ps1"
+      },
+      {
+        "from": "scripts/inkweaver-mcp.mjs",
+        "to": "mcp/inkweaver-mcp.mjs"
       }
     ]
   },
@@ -92,7 +100,13 @@
     "artifactName": "inkweaver-linux-x64-${version}.${ext}",
     "maintainer": "InkWeaver Maintainers <shuishuipingan@users.noreply.github.com>",
     "category": "Office",
-    "icon": "build/icon.png"
+    "icon": "build/icon.png",
+    "extraResources": [
+      {
+        "from": "scripts/inkweaver-mcp.mjs",
+        "to": "mcp/inkweaver-mcp.mjs"
+      }
+    ]
   },
   "deb": {
     "afterInstall": "scripts/linux-sandbox-post-install.sh"
