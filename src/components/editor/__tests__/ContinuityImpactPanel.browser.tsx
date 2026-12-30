@@ -52,6 +52,13 @@ beforeEach(() => {
         events: [], createdAt: '', updatedAt: '',
       }]
     }
+    if (channel === 'db:draft-list-all') {
+      return [
+        { id: 11, chapterNumber: 3, version: 1, status: 'finalized', source: 'write', contentId: 1, wordCount: 100, createdAt: '2026-12-23 10:00:00', updatedAt: '2026-12-23 10:05:00' },
+        { id: 12, chapterNumber: 4, version: 1, status: 'finalized', source: 'write', contentId: 2, wordCount: 100, createdAt: '2026-12-23 10:10:00', updatedAt: '2026-12-23 10:15:00' },
+        { id: 13, chapterNumber: 3, version: 2, status: 'draft', source: 'rewrite', contentId: 3, wordCount: 120, createdAt: '2026-12-23 10:20:00', updatedAt: '2026-12-23 10:20:00' },
+      ]
+    }
     throw new Error(`Unexpected IPC: ${channel}`)
   })
   Object.defineProperty(window, 'velaAPI', {
@@ -97,7 +104,7 @@ describe('ContinuityImpactPanel', () => {
   })
 
   it('starts a resumable rebuild with only the selected source-bound impacts', async () => {
-    await act(async () => root.render(<ContinuityImpactPanel projectKey={PROJECT_PATH} changedChapter={3} />))
+    await act(async () => root.render(<ContinuityImpactPanel projectKey={PROJECT_PATH} changedChapter={3} draftId={13} draftStatus="draft" isDirty={false} />))
     await vi.waitFor(() => expect(container.querySelector('[data-continuity-impact="true"]')).not.toBeNull())
     const checkboxes = [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
     await act(async () => checkboxes[0]?.click())
@@ -108,7 +115,33 @@ describe('ContinuityImpactPanel', () => {
     const [definition, stepByStep] = startWorkflow.mock.calls[0] as [{ type: string; resumeMetadata?: Record<string, unknown>; steps: unknown[] }, boolean]
     expect(stepByStep).toBe(false)
     expect(definition.type).toBe('post_process')
-    expect(definition.steps).toHaveLength(4)
+    expect(definition.steps).toHaveLength(1)
     expect(definition.resumeMetadata).toMatchObject({ kind: 'continuity-rebuild', changedChapter: 3 })
+  })
+
+  it('hides the historical edit panel on a freshly written or untouched finalized chapter', async () => {
+    invoke.mockImplementation(async (channel: string) => {
+      if (channel === 'db:continuity-list-all') return []
+      if (channel === 'db:chapter-handoff-list-all') return [{
+        handoffId: 'handoff-2', draftId: 2, chapterNumber: 2, sourceContentHash: 'a'.repeat(64),
+        sceneLocation: '桥', viewpoint: '林岚', presentCharacters: ['林岚'], unfinishedActions: [],
+        immediateGoal: '离开', emotionalState: '平静', constraints: [], openQuestions: [],
+        transition: 'continue-scene', evidence: ['桥'], status: 'confirmed',
+        createdAt: '', updatedAt: '',
+      }]
+      if (channel === 'db:narrative-thread-list') return [{
+        id: 2, title: '主线', type: 'main', targetStartChapter: 1, targetEndChapter: 50,
+        authorIntent: '贯穿', status: 'planned', dormantChapters: 0, overdue: false,
+        events: [], createdAt: '', updatedAt: '',
+      }]
+      if (channel === 'db:draft-list-all') return [
+        { id: 1, chapterNumber: 1, version: 1, status: 'finalized', source: 'write', contentId: 1, wordCount: 100, createdAt: '2026-12-23 10:00:00', updatedAt: '2026-12-23 10:05:00' },
+        { id: 2, chapterNumber: 2, version: 1, status: 'finalized', source: 'write', contentId: 2, wordCount: 100, createdAt: '2026-12-23 10:10:00', updatedAt: '2026-12-23 10:15:00' },
+      ]
+      throw new Error(`Unexpected IPC: ${channel}`)
+    })
+    await act(async () => root.render(<ContinuityImpactPanel projectKey={PROJECT_PATH} changedChapter={2} draftId={2} draftStatus="finalized" isDirty={false} />))
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('db:draft-list-all', PROJECT_PATH, expect.anything()))
+    expect(container.querySelector('[data-continuity-impact="true"]')).toBeNull()
   })
 })

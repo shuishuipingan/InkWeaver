@@ -4,15 +4,15 @@
 
 织墨 InkWeaver 是一款面向长篇小说创作的本地优先桌面工作台。它把项目设定、角色、世界观、章节蓝图、正文、审稿、修订与定稿组织成可追溯的创作链，让作者在保留最终决定权的前提下使用自己选择的 AI 模型。
 
-当前版本：**v1.5.2**
+当前版本：**v1.5.3**
 
 [长篇写作的资料选择与预算说明](docs/features/draft-context-budget.md)
 
 > **把一本长篇小说写成会持续发展的整体。** InkWeaver 是本地优先的 AI 小说创作工作台：它把故事设定、角色状态、章节蓝图、候选草稿、证据化审稿和作者定稿串成一条可追溯的连续写作链。
 
-v1.5.2 正式内置官方 **MCP 服务器**（122 个工具、10 个 Resources/Templates、3 个 Prompts），支持 Streamable HTTP（127.0.0.1:38421/mcp）、Legacy SSE 与独立 stdio 桥接（`mcp/inkweaver-mcp.mjs`），让 Claude Desktop、Cursor、Codex、DSH 等外部 Agent 直接读取、修改整本小说并操控桌面端界面；修改后编辑器与列表实时自动同步。并在「设置 → MCP 服务器」新增完整管理页、3 步接入引导与一键复制的中英双语 Agent 提示词。桌面应用本身不发布 npm，DSH 插件 `@shuishuipingan/inkweaver-dsh@1.3.0` 作为独立包单独发布到公共 npm。保留此前的[长篇写作资料选择说明](docs/features/draft-context-budget.md)、[工作流审计修复](docs/audits/workflow-audit-2026-10-01.md)与[安全审计收据](docs/audits/security-audit-2026-10-03.md)。同一 Release 提供 Windows、macOS 和 Linux x64。
+v1.5.3 修复「历史改稿影响重建」面板在刚写完、刚定稿或重读未修改旧章时反复误报的问题：仅在确实存在后续已定稿章节且本章有实际改动（如新建重写草稿、存在未保存修改或定稿时间晚于后续投影）时才提示，并把受影响章节严格限制为已存在的后续已定稿章节（不再把未写的跨章主线章节一并列出导致重建失败）；后续投影完成重建后提示自动消失，同时支持对第 1 章的历史改稿检测。保留内置 **MCP 服务器**（122 个工具、10 个 Resources/Templates、3 个 Prompts）及此前的[长篇写作资料选择说明](docs/features/draft-context-budget.md)、[工作流审计修复](docs/audits/workflow-audit-2026-10-01.md)与[安全审计收据](docs/audits/security-audit-2026-10-03.md)。桌面应用本身不发布 npm，DSH 插件 `@shuishuipingan/inkweaver-dsh@1.3.0` 作为独立包单独发布到公共 npm。同一 Release 提供 Windows、macOS 和 Linux x64。
 
-[下载 v1.5.2](https://github.com/shuishuipingan/InkWeaver/releases/tag/v1.5.2) · [三分钟开始第一章](docs/quickstart/README.md) · [全书方向调整指南](docs/features/story-direction-adjustment.md) · [安装 DSH 插件](plugins/inkweaver-dsh/README.md) · [提交问题或建议](https://github.com/shuishuipingan/InkWeaver/issues/new/choose) · [参与讨论](https://github.com/shuishuipingan/InkWeaver/discussions)
+[下载 v1.5.3](https://github.com/shuishuipingan/InkWeaver/releases/tag/v1.5.3) · [三分钟开始第一章](docs/quickstart/README.md) · [全书方向调整指南](docs/features/story-direction-adjustment.md) · [安装 DSH 插件](plugins/inkweaver-dsh/README.md) · [提交问题或建议](https://github.com/shuishuipingan/InkWeaver/issues/new/choose) · [参与讨论](https://github.com/shuishuipingan/InkWeaver/discussions)
 
 ![InkWeaver 欢迎页](docs/assets/inkweaver-welcome.png)
 
@@ -160,33 +160,33 @@ inkweaver-mac-arm64-<版本号>-installer.dmg
 inkweaver-mac-x64-<版本号>-installer.dmg
 ```
 
-当前 macOS 安装包未代码签名（未使用 Developer ID 签名）且未公证。请只从[正式 v1.5.2 Release](https://github.com/shuishuipingan/InkWeaver/releases/tag/v1.5.2)下载，并按系统安全提示确认首次打开。桌面 Release 共 13 项资产，覆盖 Windows x64、macOS Apple Silicon、macOS Intel 和 Linux x64；DSH 插件 tarball 保留在 v1.2.0 Release。
+当前 macOS 安装包未代码签名（未使用 Developer ID 签名）且未公证。请只从[正式 v1.5.3 Release](https://github.com/shuishuipingan/InkWeaver/releases/tag/v1.5.3)下载，并按系统安全提示确认首次打开。桌面 Release 共 13 项资产，覆盖 Windows x64、macOS Apple Silicon、macOS Intel 和 Linux x64；DSH 插件 tarball 保留在 v1.2.0 Release。
 
 ### Linux x64
 
-v1.5.2 Linux 资产仅以 x64 构建。本次资格验证使用 Ubuntu 22.04、Debian 13 和 Fedora 44；不据此声明其他发行版或 Linux ARM64 已验证。包以 Ubuntu 22.04 的 glibc 2.35 环境构建，资格记录会检查打包文件所需的最高 glibc 符号版本不高于 2.35。
+v1.5.3 Linux 资产仅以 x64 构建。本次资格验证使用 Ubuntu 22.04、Debian 13 和 Fedora 44；不据此声明其他发行版或 Linux ARM64 已验证。包以 Ubuntu 22.04 的 glibc 2.35 环境构建，资格记录会检查打包文件所需的最高 glibc 符号版本不高于 2.35。
 
-从[正式 v1.5.2 Release](https://github.com/shuishuipingan/InkWeaver/releases/tag/v1.5.2)下载对应文件及各自的 SHA-256 校验文件：
+从[正式 v1.5.3 Release](https://github.com/shuishuipingan/InkWeaver/releases/tag/v1.5.3)下载对应文件及各自的 SHA-256 校验文件：
 
-    inkweaver-linux-x64-1.5.2.AppImage
-    inkweaver-linux-x64-1.5.2.deb
-    inkweaver-linux-x64-1.5.2.rpm
+    inkweaver-linux-x64-1.5.3.AppImage
+    inkweaver-linux-x64-1.5.3.deb
+    inkweaver-linux-x64-1.5.3.rpm
 
 AppImage 在 FUSE 可用时可直接启动。若系统没有 FUSE，可用内置提取运行模式：
 
-    chmod +x inkweaver-linux-x64-1.5.2.AppImage
-    ./inkweaver-linux-x64-1.5.2.AppImage --appimage-extract-and-run
+    chmod +x inkweaver-linux-x64-1.5.3.AppImage
+    ./inkweaver-linux-x64-1.5.3.AppImage --appimage-extract-and-run
 
 AppImage 使用用户命名空间 sandbox，系统需允许普通用户创建用户命名空间。若系统策略禁用了此能力，请使用对应的 deb/rpm 安装包。
 
 Ubuntu/Debian 可安装 deb，Fedora 可安装 rpm：
 
-    sudo apt install ./inkweaver-linux-x64-1.5.2.deb
-    sudo dnf install ./inkweaver-linux-x64-1.5.2.rpm
+    sudo apt install ./inkweaver-linux-x64-1.5.3.deb
+    sudo dnf install ./inkweaver-linux-x64-1.5.3.rpm
 
 Linux 安装包未签名。下载后先在同一目录核对对应校验文件，例如：
 
-    sha256sum -c inkweaver-linux-x64-1.5.2.deb.sha256
+    sha256sum -c inkweaver-linux-x64-1.5.3.deb.sha256
 
 ## DeepSeek Harness 插件
 

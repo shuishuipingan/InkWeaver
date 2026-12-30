@@ -979,9 +979,15 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
         </div>
       )}
 
-      {meta && meta.chapterNumber > 1 && status !== 'archived' && (
+      {meta && status !== 'archived' && (
         <div className="px-3" style={{ borderBottom: '1px solid var(--color-border)' }}>
-          <ContinuityImpactPanel projectKey={projectKey} changedChapter={meta.chapterNumber} />
+          <ContinuityImpactPanel
+            projectKey={projectKey}
+            changedChapter={meta.chapterNumber}
+            draftId={meta.id}
+            draftStatus={status}
+            isDirty={isDirty}
+          />
         </div>
       )}
 

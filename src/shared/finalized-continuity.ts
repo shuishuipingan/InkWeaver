@@ -21,6 +21,8 @@ export interface FinalizedContinuityProjection {
   chapterTitle: string
   chapterNotes: string
   facts?: FinalizedContinuityFact[]
+  /** SQLite snapshot timestamp (UTC) updated whenever the projection is saved or rebuilt. */
+  updatedAt?: string
 }
 
 export interface SaveFinalizedContinuityRequest {

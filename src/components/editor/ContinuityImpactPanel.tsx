@@ -6,6 +6,7 @@ import { useWorkflowStore } from '../../stores/workflow-store'
 import { ipc } from '../../services/ipc-client'
 import { collectContinuityImpact, type ContinuityImpactItem } from '../../services/continuity-impact'
 import { createContinuityRebuildWorkflow } from '../../services/workflows/continuity-rebuild-workflow'
+import { globalEventBus } from '../../shared/event-bus'
 import { captureProjectSession, isProjectSessionCurrent, isProjectSessionPath } from '../project-session-gate'
 import { Button } from '../ui/Button'
 import { toast } from '../ui/Toast'
@@ -13,6 +14,9 @@ import { toast } from '../ui/Toast'
 interface ContinuityImpactPanelProps {
   projectKey: string
   changedChapter: number
+  draftId?: number
+  draftStatus?: string
+  isDirty?: boolean
 }
 
 const EMPTY_ITEMS: ContinuityImpactItem[] = []
@@ -22,16 +26,23 @@ const EMPTY_SELECTION = new Set<string>()
  * Read-only impact surface for historical edits. Rebuild selection is kept in
  * local UI state until a source-bound rebuild job is explicitly confirmed.
  */
-export default function ContinuityImpactPanel({ projectKey, changedChapter }: ContinuityImpactPanelProps) {
+export default function ContinuityImpactPanel({
+  projectKey,
+  changedChapter,
+  draftId,
+  draftStatus,
+  isDirty,
+}: ContinuityImpactPanelProps) {
   const text = useLocaleStore(state => state.text)
   const currentProject = useProjectStore(state => state.currentProject)
+  const [refreshTick, setRefreshTick] = useState(0)
   const projectSessionKey = currentProject?.id && currentProject.path && currentProject.sessionLease
     ? `${currentProject.id}\u0000${currentProject.sessionLease}\u0000${currentProject.path}`
     : ''
   const requestKey = projectSessionKey
     && currentProject?.path === projectKey
     && changedChapter > 0
-    ? `${projectSessionKey}\u0000${changedChapter}`
+    ? `${projectSessionKey}\u0000${changedChapter}\u0000${draftId ?? ''}\u0000${draftStatus ?? ''}\u0000${isDirty ? '1' : '0'}\u0000${refreshTick}`
     : ''
   const [loadResult, setLoadResult] = useState<{
     requestKey: string
@@ -47,23 +58,35 @@ export default function ContinuityImpactPanel({ projectKey, changedChapter }: Co
   const [starting, setStarting] = useState(false)
 
   useEffect(() => {
+    const unsubscribe = globalEventBus.on('REFRESH_RESOURCE', payload => {
+      if (!payload || payload.projectPath !== projectKey) return
+      if (payload.resources.includes('drafts')) {
+        setRefreshTick(current => current + 1)
+      }
+    })
+    return unsubscribe
+  }, [projectKey])
+
+  useEffect(() => {
     if (!requestKey) return
     const session = captureProjectSession(useProjectStore.getState().currentProject)
     if (!session || !isProjectSessionPath(session, projectKey)) return
-    const activeRequestKey = `${session.projectId}\u0000${session.leaseId}\u0000${session.projectPath}\u0000${changedChapter}`
+    const activeRequestKey = `${session.projectId}\u0000${session.leaseId}\u0000${session.projectPath}\u0000${changedChapter}\u0000${draftId ?? ''}\u0000${draftStatus ?? ''}\u0000${isDirty ? '1' : '0'}\u0000${refreshTick}`
     if (activeRequestKey !== requestKey) return
     let cancelled = false
     void (async () => {
       try {
-        const [projections, handoffs, threadPlans] = await Promise.all([
+        const [projections, handoffs, threadPlans, drafts] = await Promise.all([
           ipc.invokeBackgroundWithProjectSession(session, 'db:continuity-list-all', projectKey),
           ipc.invokeBackgroundWithProjectSession(session, 'db:chapter-handoff-list-all', projectKey),
           ipc.invokeBackgroundWithProjectSession(session, 'db:narrative-thread-list', projectKey),
+          ipc.invokeBackgroundWithProjectSession(session, 'db:draft-list-all', projectKey),
         ])
         if (
           !projections
           || !handoffs
           || !threadPlans
+          || !drafts
           || cancelled
           || !isProjectSessionCurrent(session)
         ) return
@@ -71,6 +94,10 @@ export default function ContinuityImpactPanel({ projectKey, changedChapter }: Co
           projections,
           handoffs,
           threadPlans,
+          drafts,
+          currentDraftId: draftId,
+          currentDraftStatus: draftStatus,
+          isDirty,
         })
         setLoadResult({
           requestKey,
@@ -85,7 +112,7 @@ export default function ContinuityImpactPanel({ projectKey, changedChapter }: Co
       }
     })()
     return () => { cancelled = true }
-  }, [changedChapter, projectKey, projectSessionKey, requestKey])
+  }, [changedChapter, draftId, draftStatus, isDirty, projectKey, projectSessionKey, refreshTick, requestKey])
 
   const selectedCount = useMemo(() => [...selected].filter(id => items.some(item => item.id === id)).length, [items, selected])
   const startRebuild = () => {
@@ -108,7 +135,7 @@ export default function ContinuityImpactPanel({ projectKey, changedChapter }: Co
       toast.error(text(`启动重建失败：${String(cause)}`, `Could not start rebuild: ${String(cause)}`))
     }
   }
-  if (changedChapter < 1 || (!loading && items.length === 0 && !error)) return null
+  if (changedChapter < 1 || (items.length === 0 && !error)) return null
 
   return (
     <section

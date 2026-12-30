@@ -2,6 +2,38 @@
 
 本文件按用户可见行为记录变更。桌面版本不发布 npm；DSH 插件 `@shuishuipingan/inkweaver-dsh` 自 `1.3.0` 起发布到公共 npm（适配 DSH `^0.3.0-rc.3`），此前的 `1.2.0` 仅以 GitHub Release tarball 分发。`1.2.0` 已从同一源码 commit 完成工程验收、三平台资产回读和正式 Release；`1.1.0` 的历史 Release 收据保留在 `docs/upgrade/`，不与 1.3.0 混用。
 
+## 1.5.3 — 2026-12-30
+
+### 问题修复
+
+- 修复「历史改稿影响重建」面板在刚写完、刚定稿或重读未修改旧章时反复误报的问题：
+  - `DraftEditor` 现在会向 `ContinuityImpactPanel` 传入当前草稿 ID、状态与未保存标记，不再对所有 `chapterNumber > 1` 的章节无条件挂载，同时补齐第 1 章发生历史改稿时的检测能力。
+  - `collectContinuityImpact` 新增 `hasHistoricalEditEvidence` 与 `getDownstreamFinalizedDrafts` 判断：没有任何后续已定稿章节时直接保持静默；刚写完的新草稿、刚定稿的章节、以及按顺序写作后仅打开重读的只读旧章都不再弹出警告框。
+  - 章节交接（`chapter-handoff`）仅在下一章确实已定稿、且该交接并非当前定稿自身产出时才计入待重建影响；跨章叙事线索（`narrative-thread`）仅保留实际存在的后续已定稿章节，不再把尚未写作的章节一并列入导致重建步骤失败。
+  - `FinalizedContinuityProjection` 增加可选 `updatedAt`（取自 `summary_snapshots.created_at`）；后续投影重建完成后，面板会监听刷新事件自动消失，重启后也不会再次误报。
+  - 加载期间不再闪烁「历史改稿影响」警告框。
+
+### 发布
+
+- 保持 Windows、macOS、Linux x64 同提交发布，包未签名。资产共 13 项：inkweaver-setup-1.5.3.exe 及其 blockmap、latest.yml、inkweaver-mac-arm64-1.5.3-installer.dmg、inkweaver-mac-x64-1.5.3-installer.dmg、inkweaver-linux-x64-1.5.3.AppImage、inkweaver-linux-x64-1.5.3.deb、inkweaver-linux-x64-1.5.3.rpm 及各自 SHA-256。
+- Linux 资产仅以 x64 构建，资格覆盖 Ubuntu 22.04、Debian 13 与 Fedora 44；包以 glibc 2.35 基线构建并检查最高 glibc 符号版本不高于 2.35，AppImage 需支持 --appimage-extract-and-run 提取运行模式。
+
+## 1.5.3 — 2026-12-30 (English)
+
+### Fixed
+
+- Fixed repeated false-positive "Historical edit impact / rebuild" banners on newly written, freshly finalized, or untouched chapters:
+  - `DraftEditor` now passes the active `draftId`, `draftStatus`, and `isDirty` state into `ContinuityImpactPanel` instead of mounting it unconditionally for every chapter `> 1`, and also enables real historical-edit detection for Chapter 1.
+  - Added `hasHistoricalEditEvidence` and `getDownstreamFinalizedDrafts` in `collectContinuityImpact`: stays silent when there are no downstream finalized chapters, when viewing a newly written unedited draft, when viewing a freshly finalized chapter, or when re-reading an untouched earlier finalized chapter.
+  - `chapter-handoff` entries are reported only when the next chapter is actually finalized and the handoff was not produced by the currently viewed finalized draft; `narrative-thread` entries are filtered to existing downstream finalized chapters instead of listing unwritten chapters that caused rebuild runs to fail.
+  - Added optional `updatedAt` (backed by `summary_snapshots.created_at`) to `FinalizedContinuityProjection`, and subscribed `ContinuityImpactPanel` to draft refresh events so the banner clears automatically once downstream projections are rebuilt and stays gone across restarts.
+  - Suppressed the loading-state flash of the warning banner when opening unaffected chapters.
+
+### Release
+
+- Windows, macOS and Linux x64 same-commit releases continue; packages are unsigned. Thirteen assets: inkweaver-setup-1.5.3.exe with its blockmap, latest.yml, inkweaver-mac-arm64-1.5.3-installer.dmg, inkweaver-mac-x64-1.5.3-installer.dmg, inkweaver-linux-x64-1.5.3.AppImage, inkweaver-linux-x64-1.5.3.deb, inkweaver-linux-x64-1.5.3.rpm, plus their SHA-256 files.
+- Linux assets are x64 only; qualification covers Ubuntu 22.04, Debian 13 and Fedora 44, built against the glibc 2.35 baseline with a check that the highest required glibc symbol version is not above 2.35, and the AppImage retains the --appimage-extract-and-run extraction mode.
+
 ## 1.5.2 — 2026-12-23
 
 ### 新增功能

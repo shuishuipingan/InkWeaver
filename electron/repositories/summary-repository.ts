@@ -134,7 +134,8 @@ export class SummaryRepository {
              summary_snapshots.chapter_number AS chapterNumber,
              COALESCE(finalization_outbox.chapter_title, '') AS chapterTitle,
              summary_snapshots.chapter_notes AS chapterNotes,
-             summary_snapshots.continuity_facts AS continuityFacts
+             summary_snapshots.continuity_facts AS continuityFacts,
+             summary_snapshots.created_at AS updatedAt
       FROM summary_snapshots
       JOIN drafts ON drafts.id = summary_snapshots.draft_id
       LEFT JOIN finalization_outbox ON finalization_outbox.draft_id = drafts.id
@@ -149,6 +150,7 @@ export class SummaryRepository {
       chapterTitle: row.chapterTitle,
       chapterNotes: row.chapterNotes,
       facts: parseFacts(row.continuityFacts, row.chapterNumber),
+      ...(row.updatedAt ? { updatedAt: row.updatedAt } : {}),
     }))
   }
 
