@@ -2,6 +2,36 @@
 
 本文件按用户可见行为记录变更。桌面版本不发布 npm；DSH 插件 `@shuishuipingan/inkweaver-dsh` 自 `1.3.0` 起发布到公共 npm（适配 DSH `^0.3.0-rc.3`），此前的 `1.2.0` 仅以 GitHub Release tarball 分发。`1.2.0` 已从同一源码 commit 完成工程验收、三平台资产回读和正式 Release；`1.1.0` 的历史 Release 收据保留在 `docs/upgrade/`，不与 1.3.0 混用。
 
+## 1.5.4 — 2026-12-31
+
+### 问题修复
+
+- 修复「章节交接记录」卡片每章默认全展开、点击确认后不消失以及挤占正文编辑区的问题：
+  - `ChapterHandoffPanel` 默认仅显示 `candidate`（待作者确认）记录（已确认记录可通过可选 `showConfirmed` 控制，默认关闭），点击「确认并用于下一章」后卡片立即消失，已确认章节不再弹出。
+  - 面板默认折叠为单行紧凑条，仅显示标题、状态、场景/转场预览及「详情」「确认并用于下一章」「暂时隐藏（×）」按钮；展开后的详情区限高 `max-h-56 overflow-y-auto`，避免撑满窗口。
+  - `DraftEditor` 将顶部辅助面板（后处理状态、章节交接、人物提取候选、历史改稿影响、章节连续性工作单）合并到统一的 `flex-shrink-0 max-h-[45%] overflow-y-auto` 容器中，无论草稿还是已定稿、无论展开多少面板，下方正文编辑区始终保留至少 55% 高度；同时移除空面板叠加的多余横线边框。
+  - 传给 `ChapterHandoffPanel` 的记录按 `record.draftId === meta.id` 过滤，避免旧版本草稿的候选记录串到当前定稿视图。
+
+### 发布
+
+- 保持 Windows、macOS、Linux x64 同提交发布，包未签名。资产共 13 项：inkweaver-setup-1.5.4.exe 及其 blockmap、latest.yml、inkweaver-mac-arm64-1.5.4-installer.dmg、inkweaver-mac-x64-1.5.4-installer.dmg、inkweaver-linux-x64-1.5.4.AppImage、inkweaver-linux-x64-1.5.4.deb、inkweaver-linux-x64-1.5.4.rpm 及各自 SHA-256。
+- Linux 资产仅以 x64 构建，资格覆盖 Ubuntu 22.04、Debian 13 与 Fedora 44；包以 glibc 2.35 基线构建并检查最高 glibc 符号版本不高于 2.35，AppImage 需支持 --appimage-extract-and-run 提取运行模式。
+
+## 1.5.4 — 2026-12-31 (English)
+
+### Fixed
+
+- Fixed the "Chapter handoff" card staying fully expanded on every chapter, remaining visible after confirmation, and crowding out the prose editor:
+  - `ChapterHandoffPanel` now renders only unconfirmed `candidate` records by default (an optional `showConfirmed` prop defaults to `false`), so confirming a handoff dismisses the panel immediately and already-confirmed chapters stay clean.
+  - The panel starts collapsed as a single compact bar showing the title, status, scene/transition preview, and Details / Confirm for next chapter / Hide actions; expanded details scroll inside `max-h-56`.
+  - `DraftEditor` groups all top auxiliary panels (post-process status, chapter handoff, character candidates, continuity impact, and story continuity sheet) inside a shared `flex-shrink-0 max-h-[45%] overflow-y-auto` container so the prose editor always retains at least 55% of the height on both drafts and finalized chapters, while removing stacked empty divider borders.
+  - Handoff records passed to `ChapterHandoffPanel` are filtered by `record.draftId === meta.id` to prevent stale candidates from earlier revisions leaking into the active finalized draft.
+
+### Release
+
+- Windows, macOS and Linux x64 same-commit releases continue; packages are unsigned. Thirteen assets: inkweaver-setup-1.5.4.exe with its blockmap, latest.yml, inkweaver-mac-arm64-1.5.4-installer.dmg, inkweaver-mac-x64-1.5.4-installer.dmg, inkweaver-linux-x64-1.5.4.AppImage, inkweaver-linux-x64-1.5.4.deb, inkweaver-linux-x64-1.5.4.rpm, plus their SHA-256 files.
+- Linux assets are x64 only; qualification covers Ubuntu 22.04, Debian 13 and Fedora 44, built against the glibc 2.35 baseline with a check that the highest required glibc symbol version is not above 2.35, and the AppImage retains the --appimage-extract-and-run extraction mode.
+
 ## 1.5.3 — 2026-12-30
 
 ### 问题修复

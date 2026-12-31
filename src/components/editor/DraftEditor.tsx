@@ -952,35 +952,37 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
         )}
       </div>
 
-      {/* 后处理状态面板（仅定稿草稿显示） */}
-      {status === 'finalized' && meta && (
-        <div className="px-3 py-1.5" style={{ borderBottom: '1px solid var(--color-border)' }}>
-          <PostProcessStatusPanel
-            scope={getChapterFinalizeScope(meta.chapterNumber)}
-            onRetry={() => doRepairFinalize()}
-            onStatusLoad={setHasProcessFailure}
-          />
-          <ChapterHandoffPanel
-            records={chapterHandoffs}
-            loading={handoffLoading}
-            confirmingId={handoffConfirming}
-            onConfirm={confirmChapterHandoff}
-            text={text}
-          />
-          <CharacterExtractionCandidatesPanel
-            candidates={characterCandidates}
-            loading={characterCandidatesLoading}
-            updatingId={characterCandidateUpdating}
-            onRefresh={refreshCharacterCandidates}
-            onStatus={updateCharacterCandidateStatus}
-            onApply={applyAcceptedCharacterCandidates}
-            text={text}
-          />
-        </div>
-      )}
-
+      {/* 顶部辅助面板区：统一限高滚动，避免挤占下方正文编辑区 */}
       {meta && status !== 'archived' && (
-        <div className="px-3" style={{ borderBottom: '1px solid var(--color-border)' }}>
+        <div
+          className="flex-shrink-0 max-h-[45%] overflow-y-auto px-3 py-1.5 space-y-1.5"
+          style={{ borderBottom: '1px solid var(--color-border)' }}
+        >
+          {status === 'finalized' && (
+            <>
+              <PostProcessStatusPanel
+                scope={getChapterFinalizeScope(meta.chapterNumber)}
+                onRetry={() => doRepairFinalize()}
+                onStatusLoad={setHasProcessFailure}
+              />
+              <ChapterHandoffPanel
+                records={chapterHandoffs.filter(record => record.draftId === meta.id)}
+                loading={handoffLoading}
+                confirmingId={handoffConfirming}
+                onConfirm={confirmChapterHandoff}
+                text={text}
+              />
+              <CharacterExtractionCandidatesPanel
+                candidates={characterCandidates}
+                loading={characterCandidatesLoading}
+                updatingId={characterCandidateUpdating}
+                onRefresh={refreshCharacterCandidates}
+                onStatus={updateCharacterCandidateStatus}
+                onApply={applyAcceptedCharacterCandidates}
+                text={text}
+              />
+            </>
+          )}
           <ContinuityImpactPanel
             projectKey={projectKey}
             changedChapter={meta.chapterNumber}
@@ -988,11 +990,6 @@ function DraftEditorSession({ tabId, filePath, content, projectKey }: Props) {
             draftStatus={status}
             isDirty={isDirty}
           />
-        </div>
-      )}
-
-      {meta && status !== 'archived' && (
-        <div className="px-3" style={{ borderBottom: '1px solid var(--color-border)' }}>
           <StoryContinuityPanel key={`${projectKey}:${meta.chapterNumber}`} projectKey={projectKey} chapterNumber={meta.chapterNumber} />
         </div>
       )}

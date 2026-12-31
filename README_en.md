@@ -4,15 +4,15 @@
 
 InkWeaver is a local-first desktop workspace for long-form fiction. It brings project settings, characters, worldbuilding, chapter blueprints, prose, review, revision, and finalization into a traceable writing chain while keeping the author in control of every durable change.
 
-Current version: **v1.5.3**
+Current version: **v1.5.4**
 
 [Long-form context selection and budget guide](docs/features/draft-context-budget.md)
 
 > **Turn a long novel into one continuously developing story.** InkWeaver is a local-first AI writing workspace that connects story premises, character state, chapter blueprints, candidate drafts, evidence-backed review, and author-approved finalization into one traceable writing loop.
 
-Version 1.5.3 fixes repeated false-positive "Historical edit impact / rebuild" banners on newly written, freshly finalized, or untouched chapters: the panel now appears only when real downstream finalized chapters exist and the open chapter actually has edit evidence (e.g. a rewrite draft, unsaved edits, or a finalized revision newer than downstream continuity projections), restricts affected chapters to existing finalized chapters (instead of listing unwritten chapters along spanning threads), clears automatically once projections are rebuilt, and now also covers Chapter 1. The built-in **MCP Server** (122 tools, 10 resources/templates, 3 prompts), [long-form context guide](docs/features/draft-context-budget.md), [workflow audit fixes](docs/audits/workflow-audit-2026-10-01.md), and [security audit receipt](docs/audits/security-audit-2026-10-03.md) are unchanged. The desktop app itself is not shipped through npm; npm publication remains out of scope for the desktop app, while the DSH plugin `@shuishuipingan/inkweaver-dsh@1.3.0` is distributed separately on npm. One Release covers Windows, macOS and Linux x64.
+Version 1.5.4 fixes the "Chapter handoff" card staying fully expanded by default, failing to disappear after confirmation, and squeezing the prose editor out of view: the handoff panel now starts collapsed as a single compact bar (with Details, Confirm for next chapter, and Hide controls), disappears immediately once confirmed, and is hidden on already-confirmed chapters. All top auxiliary panels in the draft editor now share a height-capped scrollable container so both drafts and finalized chapters keep the prose editor comfortably visible, and handoff records are scoped by draft ID to avoid stale candidates from older revisions. Retains the false-positive continuity-impact fix, the built-in **MCP Server** (122 tools, 10 resources/templates, 3 prompts), [long-form context guide](docs/features/draft-context-budget.md), [workflow audit fixes](docs/audits/workflow-audit-2026-10-01.md), and [security audit receipt](docs/audits/security-audit-2026-10-03.md). The desktop app itself is not shipped through npm; npm publication remains out of scope for the desktop app, while the DSH plugin `@shuishuipingan/inkweaver-dsh@1.3.0` is distributed separately on npm. One Release covers Windows, macOS and Linux x64.
 
-[Download v1.5.3](https://github.com/shuishuipingan/InkWeaver/releases/tag/v1.5.3) · [Start your first chapter in three minutes](docs/quickstart/README.md) · [Story direction guide](docs/features/story-direction-adjustment.md) · [Install the DSH plugin](plugins/inkweaver-dsh/README.md) · [Ask a question or report a problem](https://github.com/shuishuipingan/InkWeaver/issues/new/choose) · [Join the discussion](https://github.com/shuishuipingan/InkWeaver/discussions)
+[Download v1.5.4](https://github.com/shuishuipingan/InkWeaver/releases/tag/v1.5.4) · [Start your first chapter in three minutes](docs/quickstart/README.md) · [Story direction guide](docs/features/story-direction-adjustment.md) · [Install the DSH plugin](plugins/inkweaver-dsh/README.md) · [Ask a question or report a problem](https://github.com/shuishuipingan/InkWeaver/issues/new/choose) · [Join the discussion](https://github.com/shuishuipingan/InkWeaver/discussions)
 
 ![InkWeaver welcome screen](docs/assets/inkweaver-welcome.png)
 
@@ -164,33 +164,33 @@ inkweaver-mac-arm64-<version>-installer.dmg
 inkweaver-mac-x64-<version>-installer.dmg
 ```
 
-The current macOS installers do not have a Developer ID signature and are not notarized. Download only from the [formal v1.5.3 Release](https://github.com/shuishuipingan/InkWeaver/releases/tag/v1.5.3) and follow the operating system's first-launch confirmation. The desktop Release contains 13 assets for Windows x64, macOS Apple Silicon, macOS Intel, and Linux x64; the DSH plugin tarball remains in the v1.2.0 Release.
+The current macOS installers do not have a Developer ID signature and are not notarized. Download only from the [formal v1.5.4 Release](https://github.com/shuishuipingan/InkWeaver/releases/tag/v1.5.4) and follow the operating system's first-launch confirmation. The desktop Release contains 13 assets for Windows x64, macOS Apple Silicon, macOS Intel, and Linux x64; the DSH plugin tarball remains in the v1.2.0 Release.
 
 ### Linux x64
 
-The v1.5.3 Linux packages are built for x64. Qualification tests cover Ubuntu 22.04, Debian 13, and Fedora 44; this does not claim compatibility for other distributions or Linux ARM64. Packages are built in an Ubuntu 22.04 environment with glibc 2.35, and qualification verifies that packaged binaries do not require a glibc symbol newer than 2.35.
+The v1.5.4 Linux packages are built for x64. Qualification tests cover Ubuntu 22.04, Debian 13, and Fedora 44; this does not claim compatibility for other distributions or Linux ARM64. Packages are built in an Ubuntu 22.04 environment with glibc 2.35, and qualification verifies that packaged binaries do not require a glibc symbol newer than 2.35.
 
-Download these files and their matching SHA-256 sidecars from the [formal v1.5.3 Release](https://github.com/shuishuipingan/InkWeaver/releases/tag/v1.5.3):
+Download these files and their matching SHA-256 sidecars from the [formal v1.5.4 Release](https://github.com/shuishuipingan/InkWeaver/releases/tag/v1.5.4):
 
-    inkweaver-linux-x64-1.5.3.AppImage
-    inkweaver-linux-x64-1.5.3.deb
-    inkweaver-linux-x64-1.5.3.rpm
+    inkweaver-linux-x64-1.5.4.AppImage
+    inkweaver-linux-x64-1.5.4.deb
+    inkweaver-linux-x64-1.5.4.rpm
 
 The AppImage launches directly when FUSE is available. Without FUSE, use its built-in extraction mode:
 
-    chmod +x inkweaver-linux-x64-1.5.3.AppImage
-    ./inkweaver-linux-x64-1.5.3.AppImage --appimage-extract-and-run
+    chmod +x inkweaver-linux-x64-1.5.4.AppImage
+    ./inkweaver-linux-x64-1.5.4.AppImage --appimage-extract-and-run
 
 AppImage uses the user namespace sandbox and requires the system to allow unprivileged user namespaces. If system policy disables this capability, use the corresponding deb/rpm installer.
 
 Install the deb package on Ubuntu/Debian or the rpm package on Fedora:
 
-    sudo apt install ./inkweaver-linux-x64-1.5.3.deb
-    sudo dnf install ./inkweaver-linux-x64-1.5.3.rpm
+    sudo apt install ./inkweaver-linux-x64-1.5.4.deb
+    sudo dnf install ./inkweaver-linux-x64-1.5.4.rpm
 
 Linux packages are unsigned. Verify the matching checksum file in the same directory before installation, for example:
 
-    sha256sum -c inkweaver-linux-x64-1.5.3.deb.sha256
+    sha256sum -c inkweaver-linux-x64-1.5.4.deb.sha256
 
 ## DeepSeek Harness plugin
 

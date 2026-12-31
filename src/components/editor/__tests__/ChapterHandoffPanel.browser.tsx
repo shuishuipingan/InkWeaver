@@ -36,7 +36,7 @@ afterEach(async () => {
 })
 
 describe('ChapterHandoffPanel', () => {
-  it('shows candidate evidence and lets the author confirm it', async () => {
+  it('starts collapsed, expands candidate evidence on demand, and lets the author confirm it', async () => {
     container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -47,6 +47,20 @@ describe('ChapterHandoffPanel', () => {
       <ChapterHandoffPanel records={[candidate]} onConfirm={onConfirm} text={text} />,
     ))
 
+    // Collapsed by default so the prose editor stays visible.
+    const section = container.querySelector('[data-chapter-handoff-panel="true"]')
+    expect(section?.getAttribute('data-expanded')).toBe('false')
+    expect(container.textContent).toContain('旧码头')
+    expect(container.textContent).not.toContain('打开暗锁')
+
+    const detailsButton = Array.from(container.querySelectorAll('button'))
+      .find(node => node.textContent?.includes('详情'))
+    expect(detailsButton).toBeTruthy()
+    await act(async () => {
+      detailsButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+
+    expect(section?.getAttribute('data-expanded')).toBe('true')
     expect(container.textContent).toContain('旧码头')
     expect(container.textContent).toContain('打开暗锁')
     expect(container.textContent).toContain('林舟握着钥匙')
@@ -62,5 +76,30 @@ describe('ChapterHandoffPanel', () => {
       button?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
     expect(onConfirm).toHaveBeenCalledWith('handoff-ui-1')
+  })
+
+  it('disappears once the handoff is confirmed and can be dismissed before confirming', async () => {
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    const onConfirm = vi.fn(async () => {})
+    const text = (zh: string) => zh
+
+    await act(async () => root.render(
+      <ChapterHandoffPanel records={[{ ...candidate, status: 'confirmed' }]} onConfirm={onConfirm} text={text} />,
+    ))
+    expect(container.querySelector('[data-chapter-handoff-panel="true"]')).toBeNull()
+
+    await act(async () => root.render(
+      <ChapterHandoffPanel records={[candidate]} onConfirm={onConfirm} text={text} />,
+    ))
+    expect(container.querySelector('[data-chapter-handoff-panel="true"]')).not.toBeNull()
+
+    const dismissButton = container.querySelector('button[aria-label="暂时隐藏章节交接记录"]')
+    expect(dismissButton).toBeTruthy()
+    await act(async () => {
+      dismissButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(container.querySelector('[data-chapter-handoff-panel="true"]')).toBeNull()
   })
 })
